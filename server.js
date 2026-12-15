@@ -86,21 +86,22 @@ async function signIn(req, res) {
 
 /* ---------- VIP: people who paid get a password from the owner ---------- */
 // A plan is 7 or 30 days. It starts the first time they sign in with their password. When it ends, she renews it after they pay again.
-const PLANS = [7, 30];
+const PLANS = [7, 30], PHONES = 3; // one password works on up to 3 phones or browsers
 const plain = s => String(s).toLowerCase().replace(/[\s-]/g, ''); // capitals, spaces and dashes don't matter when typing a password
 const newCode = () => [...crypto.randomBytes(8)].map((x, i) => (i === 4 ? '-' : '') + 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x % 31]).join('');
 const memberMap = () => remember('vips', async () => new Map((await vips.find().toArray()).map(v => [v._id, v])));
 const left = v => (v.ends?.getTime() || 0) - Date.now();
-// The cookie names the person and is signed with their password, so a new password or removing them signs them out.
-const ticket = v => `${v._id}.${hmac(secret, `vip:${v._id}:${plain(v.code)}`).toString('base64url')}`;
+// The cookie names the person and the phone, and is signed with their password.
+// A new password, resetting phones or removing them all sign them out.
+const ticket = (v, phone) => `${v._id}.${phone}.${hmac(secret, `vip:${v._id}:${phone}:${plain(v.code)}`).toString('base64url')}`;
 async function vipOf(req) {
-  const t = cookieOf(req, 'vip'), v = /^[\w-]{12}\./.test(t) && (await memberMap()).get(t.slice(0, 12));
-  if (!v || !same(t, ticket(v))) return {};
-  return left(v) > 0 ? { member: v } : v.ends ? { ended: v } : {};
+  const t = cookieOf(req, 'vip'), [, id, phone] = /^([\w-]{12})\.([\w-]{11})\./.exec(t) || [], v = id && (await memberMap()).get(id);
+  if (!v || !(v.phones || []).some(p => p.id === phone) || !same(t, ticket(v, phone))) return {};
+  return left(v) > 0 ? { member: v, phone } : v.ends ? { ended: v, phone } : { phone, waiting: v };
 }
 const isVip = async req => !!(await vipOf(req)).member;
 const memberList = async () => [...(await memberMap()).values()].sort((a, b) => b.at - a.at)
-  .map(v => ({ id: v._id, name: v.name, code: v.code, days: v.days, at: v.at, ends: v.ends || null, seen: v.seen || '', state: !v.ends ? 'new' : left(v) > 0 ? 'on' : 'ended' }));
+  .map(v => ({ id: v._id, name: v.name, code: v.code, days: v.days, at: v.at, ends: v.ends || null, seen: v.seen || '', phones: (v.phones || []).length, most: PHONES, state: !v.ends ? 'new' : left(v) > 0 ? 'on' : 'ended' }));
 async function members(req, res, id, part) {
   let d = {};
   if (req.method !== 'GET' && req.method !== 'DELETE') { try { d = JSON.parse(String(await body(req, 2000)) || '{}'); } catch { throw new Oops(400, 'Not readable'); } }
@@ -124,7 +125,8 @@ async function members(req, res, id, part) {
     const v = id && (await memberMap()).get(id);
     if (!v) throw new Oops(404, 'That person is gone. Reload the studio.');
     if (at === 'DELETE one') await vips.deleteOne({ _id: id });
-    else if (at === 'PUT one/code') await vips.updateOne({ _id: id }, { $set: { code: await code() } });
+    else if (at === 'PUT one/code') await vips.updateOne({ _id: id }, { $set: { code: await code(), phones: [] } });
+    else if (at === 'PUT one/phones') await vips.updateOne({ _id: id }, { $set: { phones: [] } }); // e.g. they got a new phone
     else if (at === 'PUT one/renew') {
       const n = plan();
       // Still running: the new days are added to the end. Already over: the new days start when they next sign in.
@@ -143,15 +145,24 @@ async function vipSignIn(req, res) {
   let v = typed && [...(await memberMap()).values()].find(x => same(plain(x.code), typed));
   if (!v) { vipMisses.push(Date.now()); return vipPage(req, res, false, 'That password isn’t right. Check it, or message me for yours.'); }
   if (v.ends && left(v) <= 0) return vipPage(req, res, false, 'Your VIP time is over. Message me to renew, and you can use the same password again.');
+  // This phone keeps its place if it signed in before. A new phone takes one of the 3 places, if one is free.
+  const before = await vipOf(req);
+  let phone = (before.member || before.ended || before.waiting)?._id === v._id ? before.phone : '';
+  if (!phone) {
+    phone = crypto.randomBytes(8).toString('base64url');
+    const { modifiedCount } = await vips.updateOne({ _id: v._id, [`phones.${PHONES - 1}`]: { $exists: false } }, { $push: { phones: { id: phone, at: new Date() } } });
+    if (!modifiedCount) return vipPage(req, res, false, `This password is already used on ${PHONES} phones. Sign out on one of them, or message me.`);
+  }
   if (!v.ends) {
     const start = new Date();
     await vips.updateOne({ _id: v._id }, { $set: { start, ends: new Date(start.getTime() + v.days * DAY) } });
-    kept.delete('vips'); v = (await memberMap()).get(v._id);
   }
-  go(res, '/vip', cookie(req, 'vip', ticket(v), left(v) / DAY));
+  kept.delete('vips'); v = (await memberMap()).get(v._id);
+  go(res, '/vip', cookie(req, 'vip', ticket(v, phone), left(v) / DAY));
 }
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></svg>';
-const locked = x => `<figure><a class="locked" href="/vip" aria-label="VIP ${x.video ? 'video' : 'photo'}">${x.tiny ? `<img src="/photo/${x.id}?tiny" alt="" loading="lazy">` : ''}<span>${lock}VIP</span></a></figure>`;
+// Only the picture is blurred. The description is shown to everyone, so they know what they'd get.
+const locked = x => `<figure data-kind="${x.video ? 'video' : 'photo'}"><a class="locked" href="/vip" aria-label="VIP ${x.video ? 'video' : 'photo'}${x.caption ? ': ' + esc(x.caption) : ''}">${x.tiny ? `<img src="/photo/${x.id}?tiny" alt="" loading="lazy">` : ''}<span>${lock}VIP${x.video ? ' video' : ''}</span></a>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
 const vipWord = list => { const v = list.filter(x => x.video).length, p = list.length - v; return [p && `${p} photo${p > 1 ? 's' : ''}`, v && `${v} video${v > 1 ? 's' : ''}`].filter(Boolean).join(' and '); };
 const askVip = '<a class="btn" href="/go/telegram" target="_blank" rel="noopener">Ask me for VIP</a>';
 // On the main page: real pictures for VIP members, blurred ones for everyone else.
@@ -174,7 +185,7 @@ async function vipPage(req, res, owner, error = '') {
     <div class="tiles">${only.map(locked).join('')}</div>` }));
   html(res, 200, view('vip', { name, note: owner ? ownerNote(s) : '', title: 'VIP',
     body: `${owner ? '<p class="lead">Only you and people with a VIP password that’s still running can see this page. <a href="/studio#vip">Manage VIP people</a></p>'
-      : `<div class="row"><p class="lead">Thank you for being VIP. Your VIP is open for ${daysLeft(member)}. Please keep these to yourself.</p><form method="post" action="/vip/out"><button class="btn quiet" type="submit">Sign out</button></form></div>`}
+      : `<div class="row"><p class="lead">Thank you for being VIP. Your VIP is open for ${daysLeft(member)}. Your password works on up to ${PHONES} phones. Sign out here to free this one.</p><form method="post" action="/vip/out"><button class="btn quiet" type="submit">Sign out</button></form></div>`}
     ${only.length ? '' : '<p class="none">New VIP photos and videos are coming soon.</p>'}
     <div class="tiles" id="tiles">${owner ? '<a class="add" href="/studio#photos"><span>+</span>Add VIP photos or videos</a>' : ''}${only.map(x => tile(x, name)).join('')}</div>` }));
 }
@@ -201,15 +212,20 @@ async function home(req, res, owner) {
   }));
 }
 async function gallery(req, res, owner) {
-  const [s, all] = await Promise.all([settings(), mediaList()]), name = esc(s.name), list = free(all), n = list.filter(x => x.video).length;
+  const [s, all] = await Promise.all([settings(), mediaList()]), name = esc(s.name), list = free(all), n = all.filter(x => x.video).length;
   if (!owner && (!s.published || cookieOf(req, 'adult') !== '1')) return go(res, '/');
-  const v = vipOnly(all).length;
+  // The VIP part of the gallery: the real thing for people who paid, blurred pictures with their descriptions for everyone else.
+  const only = vipOnly(all), member = owner || await isVip(req);
   html(res, 200, view('gallery', {
     name, note: owner ? ownerNote(s) : '', tiles: list.map(x => tile(x, name)).join(''),
-    vip: v ? `<a class="btn quiet" href="/vip">${lock}VIP ${v}</a>` : '',
+    vip: only.length ? `<a class="btn quiet" href="#vip">${lock}VIP ${only.length}</a>` : '',
+    vipsection: only.length || owner ? `<section class="vipzone" id="vip"><div class="row"><h2>${lock} VIP</h2></div>
+      <p class="lead">${owner ? 'Only you and people whose VIP password is still running see these.' : member ? 'You’re VIP, so these are yours to see. Please keep them to yourself.' : `${vipWord(only)} only for VIP. Message me to get VIP, and once you’ve paid I’ll send you your password.`}</p>
+      ${member ? '' : `<div class="ways">${askVip}<a class="btn quiet" href="/vip">I have a password</a></div>`}
+      <div class="tiles">${owner ? '<a class="add" href="/studio#photos"><span>+</span>Add VIP photos or videos</a>' : ''}${only.map(x => member ? tile(x, name) : locked(x)).join('')}</div></section>` : '',
     add: owner ? '<a class="add" href="/studio#photos"><span>+</span>Add photos or videos</a>' : '',
-    filters: n && n < list.length ? `<div class="filters" role="group" aria-label="Show"><button type="button" data-show="" aria-pressed="true">All ${list.length}</button><button type="button" data-show="photo" aria-pressed="false">Photos ${list.length - n}</button><button type="button" data-show="video" aria-pressed="false">Videos ${n}</button></div>` : '',
-    empty: list.length || owner ? '' : '<p class="none">New photos and videos are coming soon.</p>',
+    filters: n && n < all.length ? `<div class="filters" role="group" aria-label="Show"><button type="button" data-show="" aria-pressed="true">All ${all.length}</button><button type="button" data-show="photo" aria-pressed="false">Photos ${all.length - n}</button><button type="button" data-show="video" aria-pressed="false">Videos ${n}</button></div>` : '',
+    empty: all.length || owner ? '' : '<p class="none">New photos and videos are coming soon.</p>',
   }));
 }
 
@@ -435,7 +451,11 @@ async function route(req, res) {
   if (at === 'GET /robots.txt') return res.writeHead(200, { 'Content-Type': 'text/plain' }).end('User-agent: *\nDisallow: /studio\nDisallow: /vip\n');
   if (at === 'GET /vip') return vipPage(req, res, owner);
   if (at === 'POST /vip') return vipSignIn(req, res);
-  if (at === 'POST /vip/out') return go(res, '/vip', cookie(req, 'vip', '', 0));
+  if (at === 'POST /vip/out') { // signing out frees this phone's place
+    const { member, ended, waiting, phone } = await vipOf(req), v = member || ended || waiting;
+    if (v) { await vips.updateOne({ _id: v._id }, { $pull: { phones: { id: phone } } }); kept.delete('vips'); }
+    return go(res, '/vip', cookie(req, 'vip', '', 0));
+  }
   if (at.startsWith('GET ') && PUBLIC.has(url.slice(1))) {
     const f = PUBLIC.get(url.slice(1)), zip = res.gzip && f.zip;
     if (req.headers['if-none-match']?.replace(/^W\//, '') === f.head.ETag) return res.writeHead(304, f.head).end();
@@ -483,7 +503,7 @@ async function route(req, res) {
     if (at === 'GET /api/site') return json(res, { site: await settings(), media: await mediaList(), days: await days.find().sort({ _id: -1 }).limit(30).toArray() });
     if (at === 'PUT /api/site') return saveSite(req, res);
     if (at === 'PUT /api/media') return addMedia(req, res, searchParams.has('video'), searchParams.has('vip'));
-    const member = /^\/api\/vip(?:\/([\w-]{12})(?:\/(code|renew))?)?$/.exec(url);
+    const member = /^\/api\/vip(?:\/([\w-]{12})(?:\/(code|renew|phones))?)?$/.exec(url);
     if (member) return members(req, res, member[1], member[2]);
     if (at === 'PUT /api/logout') { res.setHeader('Set-Cookie', cookie(req, 'owner', '', 0)); return json(res, {}); }
     if (url === '/api/alerts' || url.startsWith('/api/alerts/')) return alerts(req, res, url.slice(11));

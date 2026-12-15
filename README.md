@@ -24,6 +24,7 @@ When someone pays, add them under **VIP people**: their name, 7 or 30 days, and 
 Tap **Copy message** and send it to them. Their days start the first time they sign in, and they stay signed in until the days are over.
 Then VIP closes and they must pay again. **Renew** adds days (if still running) or starts new days at their next sign-in, with the same password.
 **New password** or **Remove** signs them out at once. Passwords ignore capitals, spaces and dashes.
+Each password works on up to 3 phones or browsers (`PHONES` in `server.js`). Signing out on one frees its place, and **Reset phones** frees all three.
 
 ## Phone alerts
 In the studio, follow the steps under Phone alerts. The bot token is kept in your database. Alerts say who wrote, never what they wrote.
