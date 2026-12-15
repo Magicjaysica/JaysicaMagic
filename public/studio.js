@@ -21,13 +21,16 @@ function drawMedia(list, focus) {
     const send = async (path, options, done = '') => { try { drawMedia((await api(`media/${x.id}${path}`, options)).media); sayPhoto(done); } catch (e) { sayPhoto(e.message); } };
     const what = x.video ? 'video' : 'photo';
     const still = el('div', { className: 'still' }, el('img', { src: `/photo/${x.id}?small`, alt: '', loading: 'lazy' }), x.video ? el('span', { className: 'play' }) : '', el('span', { className: x.vip ? 'tag vip' : 'tag', textContent: x.vip ? 'VIP' : 'Free' }));
-    // Older ones have no blurred preview yet, so one is made from the small picture when they move to VIP.
-    const toVip = async () => { if (!x.tiny) { try { const img = new Image(); img.src = `/photo/${x.id}?small`; await img.decode(); await api(`media/${x.id}/tiny`, { method: 'PUT', body: await toJpeg(img, img.naturalWidth, img.naturalHeight, 24) }); } catch {} } send('/vip', { method: 'PUT' }, `Moved to VIP`); };
+    const toVip = () => send('/vip', { method: 'PUT' }, 'Moved to VIP');
     const text = el('textarea', { id: 'c-' + x.id, rows: 3, maxLength: 300, value: x.caption, placeholder: 'Write a description…', ariaLabel: `Description of this ${what}` });
     // Saved when she leaves the box. The page isn't redrawn, so the next box she taps stays open.
     text.onchange = async () => { sayPhoto('Saving…'); try { await api(`media/${x.id}/caption`, { method: 'PUT', body: text.value }); x.caption = text.value; sayPhoto('Description saved'); } catch (e) { sayPhoto(e.message); } };
     return el('figure', {}, still, text,
       x === main ? el('b', { textContent: 'Main photo' }) : el('button', { type: 'button', textContent: x.video || x.vip ? 'Move to front' : 'Make main photo', onclick: () => send('/first', { method: 'PUT' }) }),
+      x.video && !x.frames ? el('button', { type: 'button', textContent: 'Make moving preview', onclick: async e => {
+        e.target.disabled = true; sayPhoto('Making the moving preview… keep this page open.');
+        try { await send('/frames', { method: 'PUT', body: await readFrames(`/video/${x.id}`) }, 'Moving preview made.'); } catch (err) { sayPhoto(err.message); e.target.disabled = false; }
+      } }) : '',
       x.vip ? el('button', { type: 'button', textContent: 'Make free', onclick: () => send('/free', { method: 'PUT' }, 'Now free for everyone') }) : el('button', { type: 'button', className: 'govip', textContent: 'Move to VIP', onclick: toVip }),
       el('button', { type: 'button', textContent: 'Delete', onclick: () => confirm(`Delete this ${what} for good?`) && send('', { method: 'DELETE' }, 'Deleted') }));
   }));
@@ -40,12 +43,31 @@ function toJpeg(source, width, height, most = 1600) {
   x.drawImage(source, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
 }
-// A large one to open, a little one so the gallery loads fast, and a tiny one that is shown blurred when it's VIP.
-const both = async (source, w, h) => ({ full: await toJpeg(source, w, h), small: await toJpeg(source, w, h, 640), tiny: await toJpeg(source, w, h, 24) });
+// A large one to open, and a little one so the gallery loads fast.
+const both = async (source, w, h) => ({ full: await toJpeg(source, w, h), small: await toJpeg(source, w, h, 640) });
 async function readPhoto(file, url) {
   const img = new Image(); img.src = url;
   try { await img.decode(); } catch { throw new Error(`“${file.name}” can’t be opened here. Try a JPG.`); }
   return both(img, img.naturalWidth, img.naturalHeight);
+}
+// 6 small pictures from across a video, side by side in one picture. On the page, video tiles flip through them.
+function readFrames(url, n = 6, w = 240, h = 300) {
+  return new Promise((ok, no) => {
+    const v = el('video', { muted: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' }), c = el('canvas', { width: w * n, height: h }), x = c.getContext('2d');
+    let i = 0, target = -1; const timer = setTimeout(() => no(new Error('That video took too long to read.')), 60000);
+    const next = () => { v.currentTime = target = Math.max(.1, v.duration * (i + .5) / n); };
+    // Some videos don't say how long they are until the end is looked at, so it jumps there first.
+    v.onloadedmetadata = () => { if (v.duration === Infinity) { v.ondurationchange = () => { if (isFinite(v.duration)) { v.ondurationchange = null; next(); } }; v.currentTime = 1e9; } else if (v.duration) next(); else no(new Error('No length')); };
+    v.onseeked = () => {
+      if (!isFinite(v.duration) || Math.abs(v.currentTime - target) > .5) return; // not the moment we asked for
+      const k = Math.max(w / v.videoWidth, h / v.videoHeight), sw = w / k, sh = h / k; // fill each frame, cut to the tile's shape
+      x.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, i * w, 0, w, h);
+      if (++i < n) return next();
+      clearTimeout(timer); v.removeAttribute('src'); v.load(); c.toBlob(ok, 'image/jpeg', .78);
+    };
+    v.onerror = () => { clearTimeout(timer); no(new Error('That video can’t be read here.')); };
+    v.src = url;
+  });
 }
 function readStill(file, url) {
   return new Promise((ok, no) => {
@@ -99,10 +121,9 @@ const upload = (path, data, tell) => new Promise((ok, no) => {
 async function add(file) {
   const video = file.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(file.name), url = URL.createObjectURL(file), vip = $('[name=where]:checked').value === 'vip';
   try {
-    const send = async (path, { full, small, tiny }) => {
+    const send = async (path, { full, small }) => {
       const { id } = await api(path + (vip ? (path.includes('?') ? '&vip' : '?vip') : ''), { method: 'PUT', body: full });
       await api(`media/${id}/small`, { method: 'PUT', body: small }).catch(() => {});
-      await api(`media/${id}/tiny`, { method: 'PUT', body: tiny }).catch(() => {});
       return id;
     };
     if (!video) return await send('media', await readPhoto(file, url));
@@ -110,6 +131,8 @@ async function add(file) {
     const ready = await dropDetails(file), id = await send('media?video', await readStill(file, url));
     try { await upload(`media/${id}/video`, ready, p => sayPhoto(`Sending “${file.name}”: ${p}%. Keep this page open.`)); }
     catch (e) { api('media/' + id, { method: 'DELETE' }).catch(() => {}); throw e; }
+    sayPhoto(`Making the moving preview for “${file.name}”…`);
+    try { await api(`media/${id}/frames`, { method: 'PUT', body: await readFrames(url) }); } catch {} // the video is in either way
     return id;
   } finally { URL.revokeObjectURL(url); }
 }
@@ -188,12 +211,117 @@ $('#form').onsubmit = async e => {
     say(d.published ? 'Saved. Your page is open.' : 'Saved. Your page is hidden.');
   } catch (x) { say(x.message); }
 };
+/* ---------- words on the page ---------- */
+let wordsChanged = false;
+const wsay = t => { $('#wsay').textContent = t; };
+function drawWords(groups, parts, site) {
+  $('#parts').replaceChildren(...Object.entries(parts).map(([k, t]) => el('label', { className: 'tick' }, el('input', { type: 'checkbox', name: 'part', value: k, checked: !site.hide?.includes(k) }), el('span', { textContent: t }))));
+  $('#texts').replaceChildren(...Object.entries(groups).map(([group, list], i) => el('details', { open: i === 0 }, el('summary', { textContent: group }),
+    ...Object.entries(list).map(([k, [label, original]]) => {
+      const box = el(original.length > 45 ? 'textarea' : 'input', { id: 'w-' + k, name: k, value: site.texts?.[k] || original, placeholder: original, maxLength: 600, ...(original.length > 45 && { rows: Math.min(4, Math.ceil(original.length / 45)) }) });
+      const back = el('button', { type: 'button', className: 'original', textContent: 'Use the original', onclick: () => { box.value = original; changedWords(); } });
+      return el('div', { className: 'word' }, el('label', { htmlFor: 'w-' + k, textContent: label }), box, back);
+    }))));
+}
+const changedWords = () => { wordsChanged = true; wsay('Not saved yet'); };
+$('#words').oninput = changedWords;
+$('#wsave').onclick = async () => {
+  wsay('Saving…');
+  const texts = Object.fromEntries([...document.querySelectorAll('#texts [name]')].map(b => [b.name, b.value]));
+  const hide = [...document.querySelectorAll('[name=part]')].filter(b => !b.checked).map(b => b.value);
+  try { await api('words', { method: 'PUT', body: JSON.stringify({ texts, hide }), headers: { 'Content-Type': 'application/json' } }); wordsChanged = false; wsay('Saved. Your page shows the new words now.'); }
+  catch (e) { wsay(e.message); }
+};
+
+/* ---------- my day ---------- */
+let planChanged = false;
+const psay = t => { $('#psay').textContent = t; };
+const KIND = { free: 'Free for calls', booked: 'Booked', private: 'Personal' };
+const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function blockRow(b = { from: '', to: '', kind: 'free', note: '' }) {
+  const kind = el('select', { ariaLabel: 'What it is' }, ...Object.entries(KIND).map(([k, t]) => el('option', { value: k, textContent: t, selected: k === b.kind })));
+  const li = el('li', { className: b.kind },
+    el('div', { className: 'times' }, el('input', { type: 'time', value: b.from, ariaLabel: 'From', required: true }), el('span', { textContent: '–' }), el('input', { type: 'time', value: b.to, ariaLabel: 'To', required: true })),
+    kind, el('input', { className: 'note', value: b.note, maxLength: 200, placeholder: 'Note, only you see it (who, price…)', ariaLabel: 'Note' }),
+    el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: 'Remove this time', onclick: () => { li.remove(); planEdit(); } }));
+  kind.onchange = () => { li.className = kind.value; };
+  return li;
+}
+const planEdit = () => { planChanged = true; psay('Not saved yet'); if (!$('#blocks').children.length) $('#blocks').append(el('li', { className: 'none', textContent: 'Nothing planned for this day yet.' })); };
+async function loadDay() {
+  if (planChanged && !confirm('This day has changes that aren’t saved. Leave them?')) return;
+  psay('');
+  try {
+    const { blocks } = await api('plan?day=' + $('#pday').value);
+    $('#blocks').replaceChildren(...blocks.map(blockRow)); planChanged = false;
+    if (!blocks.length) $('#blocks').append(el('li', { className: 'none', textContent: 'Nothing planned for this day yet.' }));
+  } catch (e) { psay(e.message); }
+}
+const shift = n => { const d = new Date($('#pday').value + 'T12:00'); d.setDate(d.getDate() + n); $('#pday').value = dayOf(d); loadDay(); };
+$('#pday').value = dayOf(new Date());
+$('#pday').onchange = loadDay; $('#pprev').onclick = () => shift(-1); $('#pnext').onclick = () => shift(1);
+$('#blocks').oninput = planEdit; $('#blocks').onchange = planEdit;
+$('#padd').onclick = () => {
+  $('#blocks .none')?.remove();
+  // A new time starts where the last one ended and lasts an hour, but never past midnight.
+  let from = [...$('#blocks').children].at(-1)?.querySelectorAll('input[type=time]')[1]?.value || '';
+  if (from >= '23:59') from = '';
+  const to = from ? (+from.slice(0, 2) >= 23 ? '23:59' : `${String(+from.slice(0, 2) + 1).padStart(2, '0')}${from.slice(2)}`) : '';
+  const row = blockRow({ from, to, kind: 'free', note: '' }); $('#blocks').append(row); row.querySelector('input').focus(); planEdit();
+};
+$('#psave').onclick = async () => {
+  const blocks = [...document.querySelectorAll('#blocks li:not(.none)')].map(li => { const [from, to] = li.querySelectorAll('input[type=time]'); return { from: from.value, to: to.value, kind: li.querySelector('select').value, note: li.querySelector('.note').value }; });
+  psay('Saving…');
+  try {
+    const r = await api('plan?day=' + $('#pday').value, { method: 'PUT', body: JSON.stringify({ blocks, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }), headers: { 'Content-Type': 'application/json' } });
+    $('#blocks').replaceChildren(...r.blocks.map(blockRow)); planChanged = false; planEdit(); planChanged = false;
+    psay(r.blocks.some(b => b.kind === 'free') ? 'Saved. Your free times show on your page.' : 'Saved.');
+  } catch (e) { psay(e.message); }
+};
+loadDay();
+
+/* ---------- the look ---------- */
+let lookChanged = false, looks;
+const lsay = t => { $('#lsay').textContent = t; };
+const lookChange = () => { lookChanged = true; lsay('Not saved yet'); drawSample(); };
+function drawSample() {
+  const f = looks.fonts[$('#heading').value], b = looks.bodyFonts[$('#bodyFont').value];
+  Object.assign($('#sample b').style, { fontFamily: f[1], fontWeight: f[2] }); $('#sample').style.fontFamily = b[1];
+}
+function drawOrder(order) {
+  $('#order').replaceChildren(...order.map((k, i) => el('li', {}, el('span', { textContent: looks.sections[k][0] }),
+    el('button', { type: 'button', textContent: '↑', ariaLabel: `Move ${looks.sections[k][0]} up`, disabled: !i, onclick: () => move(i, -1) }),
+    el('button', { type: 'button', textContent: '↓', ariaLabel: `Move ${looks.sections[k][0]} down`, disabled: i === order.length - 1, onclick: () => move(i, 1) }))));
+  document.querySelectorAll('#order li').forEach((li, i) => { li.dataset.key = order[i]; });
+}
+const orderNow = () => [...document.querySelectorAll('#order li')].map(li => li.dataset.key);
+function move(i, d) { const o = orderNow(); [o[i], o[i + d]] = [o[i + d], o[i]]; drawOrder(o); lookChange(); document.querySelectorAll('#order li')[i + d].querySelector(`button:nth-of-type(${d < 0 ? 1 : 2})`)?.focus(); }
+function drawLook(l) {
+  const { look } = looks;
+  $('#themes').replaceChildren(...Object.entries(looks.themes).map(([k, [name, c]]) => el('label', { className: 'theme' },
+    el('input', { type: 'radio', name: 'theme', value: k, checked: k === look.theme, onchange: lookChange }),
+    el('span', { className: 'swatch' }, ...[c.night, c.plum, c.fire, c.cream, c.gold].map(x => { const i = el('i'); i.style.background = x; return i; })),
+    el('span', { textContent: name }))));
+  $('#heading').replaceChildren(...Object.entries(looks.fonts).map(([k, [name]]) => el('option', { value: k, textContent: name, selected: k === look.heading })));
+  $('#bodyFont').replaceChildren(...Object.entries(looks.bodyFonts).map(([k, [name]]) => el('option', { value: k, textContent: name, selected: k === look.body })));
+  $('#ownColour').checked = !!look.accent; $('#accent').hidden = !look.accent; if (look.accent) $('#accent').value = look.accent;
+  drawOrder(look.order); drawSample();
+}
+$('#ownColour').onchange = () => { $('#accent').hidden = !$('#ownColour').checked; lookChange(); };
+$('#accent').oninput = $('#heading').onchange = $('#bodyFont').onchange = lookChange;
+$('#lsave').onclick = async () => {
+  lsay('Saving…');
+  const look = { theme: $('[name=theme]:checked')?.value, accent: $('#ownColour').checked ? $('#accent').value : '', heading: $('#heading').value, body: $('#bodyFont').value, order: orderNow() };
+  try { looks.look = await api('look', { method: 'PUT', body: JSON.stringify(look), headers: { 'Content-Type': 'application/json' } }); lookChanged = false; lsay('Saved. Open your page to see the new look.'); }
+  catch (e) { lsay(e.message); }
+};
+
 $('#out').onclick = async () => { try { await api('logout', { method: 'PUT' }); location.reload(); } catch (e) { say(e.message); } };
-addEventListener('beforeunload', e => { if (changed || adding) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (changed || adding || wordsChanged || lookChanged || planChanged) e.preventDefault(); });
 (async () => {
   try {
-    const { site, media, days } = await api('site');
-    fill(site); drawMedia(media);
+    const { site, media, days, words, parts, looks: l } = await api('site');
+    looks = l; fill(site); drawMedia(media); drawWords(words, parts, site); drawLook();
     const waiting = (await api('inbox')).chats.filter(c => c.unread).length;
     if (waiting) $('#inbox').textContent = `Messages (${waiting} new)`;
     const sum = k => days.reduce((n, d) => n + (d[k] || 0), 0);

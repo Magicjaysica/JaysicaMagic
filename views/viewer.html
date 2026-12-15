@@ -5,3 +5,9 @@
   <button type="button" class="round" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
   <button type="button" class="round" id="next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
 </dialog>
+<dialog id="join" aria-labelledby="jointitle">
+  <p class="lockbig"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></p>
+  <h2 id="jointitle">{{t_joinTitle}}</h2>
+  <p>{{t_joinText}}</p>
+  <div class="ways"><a class="btn" href="/go/telegram" target="_blank" rel="noopener">{{t_joinYes}}</a><a class="btn quiet" href="/vip">{{t_vipHave}}</a><button type="button" class="btn quiet" id="joinno">{{t_joinNo}}</button></div>
+</dialog>

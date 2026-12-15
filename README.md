@@ -18,13 +18,30 @@ Pages, styles and scripts are read once at the start, so restart the server afte
 
 ## VIP
 In the studio, choose **Free** or **VIP** above the plus before adding photos and videos. Each one also has a button to switch later.
-Free ones are on the page and in the gallery. VIP ones are only at `/vip`, and are blurred until someone types a VIP password.
+Free ones are on the page and in the gallery. VIP ones show in the gallery marked VIP. People without VIP see the picture and description, but tapping it asks them to join VIP.
 
 When someone pays, add them under **VIP people**: their name, 7 or 30 days, and a password (or leave it empty and one is made).
 Tap **Copy message** and send it to them. Their days start the first time they sign in, and they stay signed in until the days are over.
 Then VIP closes and they must pay again. **Renew** adds days (if still running) or starts new days at their next sign-in, with the same password.
 **New password** or **Remove** signs them out at once. Passwords ignore capitals, spaces and dashes.
 Each password works on up to 3 phones or browsers (`PHONES` in `server.js`). Signing out on one frees its place, and **Reset phones** frees all three.
+
+## Words on the page
+Everything visitors read can be changed in the studio under **Words on your page**: headings, the 3 steps, buttons, the menu, the 18+ page, VIP and chat texts.
+Empty a box (or tap "Use the original") to go back to the original. Ticks above the words show or hide parts of the main page.
+The originals are in `TEXTS` near the top of `server.js`. Only the words she changed are saved.
+
+## My day
+In the studio under **My day**: times for each day, marked Free for calls, Booked or Personal, each with a private note.
+Free times for today and tomorrow show on the main page in her time zone (taken from her phone when she saves). Booked, personal and notes never show. Days older than 2 months are deleted.
+
+## Moving previews
+When a video is added, the studio takes 6 pictures from across it. Video tiles flip through them when the mouse is over them, or while they're on screen on a phone.
+Videos added before this have a **Make moving preview** button in the studio. VIP videos get previews too, but the video itself still only plays for VIP.
+
+## Look of the page
+In the studio under **Look**: 6 colour themes (one light), her own button colour, fonts for headings and text, and the order of the main page's parts.
+The themes, fonts and parts are in `THEMES`, `FONTS` and `SECTIONS` in `server.js`. The page reads them from `/theme.css`, which the server makes from her choice.
 
 ## Phone alerts
 In the studio, follow the steps under Phone alerts. The bot token is kept in your database. Alerts say who wrote, never what they wrote.
@@ -34,7 +51,7 @@ In the studio, follow the steps under Phone alerts. The bot token is kept in you
 |---|---|
 | `server.js` | Everything on the server. `START` near the top holds the first words shown |
 | `views/` | The pages. `ways.html` is the Telegram and Discord buttons |
-| `public/style.css` | Colours and layout. Colours are on the first line |
+| `public/style.css` | Layout. The colours come from the theme she picks (see Look of the page) |
 | `public/studio.js` | The studio: uploads, descriptions, removing location details |
 | `views/chat.html`, `public/chat.js` | The visitor's side of the chat |
 | `views/inbox.html`, `public/inbox.js` | Your inbox at `/inbox`: reply, block, delete |

@@ -7,12 +7,11 @@
 </head>
 <body>
 {{note}}
-<header class="strip"><a class="home" href="/">{{name}}</a><a class="btn" href="/go/telegram" target="_blank" rel="noopener">Message me</a></header>
+{{top}}
 <main class="wall">
-  <div class="row"><h1>Gallery</h1>{{filters}}{{vip}}</div>
+  <div class="row"><h1>{{t_galleryPage}}</h1>{{filters}}</div>
   {{empty}}
   <div class="tiles" id="tiles">{{add}}{{tiles}}</div>
-  {{vipsection}}
 </main>
 {{viewer}}<script type="module" src="/gallery.js"></script>
 </body>

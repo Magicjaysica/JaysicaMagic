@@ -6,11 +6,11 @@
 <meta name="robots" content="noindex">
 </head>
 <body class="chat inbox">
-<header><a href="/studio">Studio</a><h1>Messages</h1></header>
+<header><a class="back" href="/studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Studio</a><h1>Messages</h1></header>
 <main>
   <nav aria-label="Chats"><p id="none" hidden>No messages yet. New chats from your page show up here.</p><div id="chats"></div></nav>
   <section id="talk" hidden>
-    <div class="top"><button type="button" id="back">Back</button><h2 id="with"></h2><button type="button" id="block">Block</button><button type="button" id="delete">Delete</button></div>
+    <div class="top"><button type="button" id="back" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Chats</button><h2 id="with"></h2><button type="button" id="block">Block</button><button type="button" id="delete">Delete</button></div>
     <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
     <form id="send"><div class="write"><textarea id="text" rows="2" maxlength="1000" aria-label="Your reply" placeholder="Write a reply…"></textarea><button class="btn" type="submit">Send</button></div></form>
   </section>

@@ -25,7 +25,7 @@ if (OWNER_PASSWORD.length < 10) { console.error('OWNER_PASSWORD is missing or sh
 
 const db = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 15000 }).db(MONGODB_DB);
 const site = db.collection('site'), photos = db.collection('photos'), days = db.collection('days');
-const chats = db.collection('chats'), messages = db.collection('messages'), vips = db.collection('vip');
+const chats = db.collection('chats'), messages = db.collection('messages'), vips = db.collection('vip'), plans = db.collection('plan');
 const videos = new GridFSBucket(db, { bucketName: 'videos' }); // a video has the same id as its still picture in photos
 const START = {
   name: 'Jaysica', headline: 'Let’s talk face to face.',
@@ -35,6 +35,106 @@ const START = {
   published: false, confirmed: false, chat: true,
 };
 const STATUS = { available: 'Available now', busy: 'On a call', away: 'Away, leave me a message' };
+// Every fixed word on the visitors' side. She can change each one in the studio, under "Words on your page".
+// Words in {curly brackets} are filled in: {name} her name, {telegram} her Telegram, {count} how many, {days} time left, {phones} the phone limit.
+const TEXTS = {
+  'Main page': {
+    title: ['Tab title (in the browser)', '{name} · private video calls'],
+    dm: ['Line above your message buttons', 'DM me for more details'],
+    freeToday: ['Free times today (from “My day”)', 'Free for calls today: {times}'],
+    freeTomorrow: ['Free times tomorrow', 'Tomorrow: {times}'],
+    freeZone: ['Time zone note', 'Times are {zone} time.'],
+    chatHere: ['Chat button', 'Chat with me here'],
+    galleryTitle: ['Gallery preview heading', 'My gallery'],
+    seeAll: ['Gallery preview button', 'See all {count}'],
+    pricesTitle: ['Prices heading', 'Prices'],
+    stepsTitle: ['Steps heading', 'How a call works'],
+    step1: ['Step 1', 'Say hi'], step1Text: ['Step 1 text', 'Message me on Telegram or add me on Discord.'],
+    step2: ['Step 2', 'Agree the price and time'], step2Text: ['Step 2 text', 'I tell you my price before anything starts.'],
+    step3: ['Step 3', 'Pick up'], step3Text: ['Step 3 text', 'I call you at the time we chose. Just you and me.'],
+    rulesTitle: ['Rules heading', 'My rules'],
+    contactTitle: ['Heading above the buttons at the bottom', 'DM me for more details'],
+    footer: ['Bottom line', 'Adults 18 and over only. On Telegram, only trust messages from @{telegram}.'],
+    messageMe: ['“Message me” buttons', 'Message me'],
+    available: ['Status: available', 'Available now'], busy: ['Status: on a call', 'On a call'], away: ['Status: away', 'Away, leave me a message'],
+  },
+  'Menu': { back: ['Back button', 'Back'], tabHome: ['Home', 'Home'], tabGallery: ['Gallery', 'Gallery'], tabVip: ['VIP', 'VIP'], tabChat: ['Chat', 'Chat'] },
+  '18+ page': {
+    gateTitle: ['Heading', 'This page is for adults'], gateText: ['Text', '{name} offers private video calls for people aged 18 and over.'],
+    gateYes: ['Enter button', 'I’m 18 or older'], gateNo: ['Leave link', 'I’m under 18, leave'],
+  },
+  'When the page is hidden': { soonTitle: ['Heading', 'Coming soon'], soonText: ['Text', 'This page isn’t open yet.'] },
+  'Gallery': { galleryPage: ['Heading', 'Gallery'], galleryEmpty: ['When there is nothing yet', 'New photos and videos are coming soon.'] },
+  'VIP': {
+    vipTitle: ['Heading', 'VIP'],
+    vipTeaser: ['Main page, for people without VIP', '{count} only for VIP. Message me to get VIP, and once you’ve paid I’ll send you your password.'],
+    vipTeaserIn: ['Main page, for VIP members', 'You’re in. {count} just for VIP.'],
+    vipLocked: ['VIP page, before the password', '{count}, only for VIP. Pay me for 7 or 30 days, and I’ll send you a password. Your days start the first time you sign in.'],
+    vipWelcome: ['VIP page, for members', 'Thank you for being VIP. Your VIP is open for {days}. Your password works on up to {phones} phones. Sign out here to free this one.'],
+    vipEmpty: ['When there is no VIP yet', 'New VIP photos and videos are coming soon.'],
+    vipPassword: ['Password box label', 'Your VIP password'], vipOpen: ['Password button', 'Open VIP'],
+    vipAsk: ['“Ask” button', 'Ask me for VIP'], vipHave: ['“I have a password” button', 'I have a password'],
+    vipWrong: ['Wrong password', 'That password isn’t right. Check it, or message me for yours.'],
+    vipOver: ['When their days are over', 'Your VIP time is over. Message me to renew, and you can use the same password again.'],
+    vipFull: ['When all phones are used', 'This password is already used on {phones} phones. Sign out on one of them, or message me.'],
+    joinTitle: ['Box when tapping a VIP one: heading', 'This one is for VIP'],
+    joinText: ['Box: text', 'Join my VIP to see it, and everything else marked VIP. Message me, pay for 7 or 30 days, and I’ll send you your own password.'],
+    joinYes: ['Box: join button', 'Join VIP'], joinNo: ['Box: close button', 'Not now'],
+  },
+  'Chat': {
+    chatTitle: ['Heading before the first message', 'Say hi'],
+    chatText: ['Text before the first message', '{name} replies here, so come back to this page in this same browser. Chats are deleted after 30 quiet days.'],
+    chatName: ['Name box label', 'What should I call you?'], chatWrite: ['Message box hint', 'Write a message…'],
+  },
+};
+const DEFAULT = Object.assign({}, ...Object.values(TEXTS).map(g => Object.fromEntries(Object.entries(g).map(([k, [, d]]) => [k, d]))));
+const PARTS = { free: 'When I’m free for calls', peek: 'Gallery preview', vip: 'VIP preview', steps: 'How a call works', price: 'Prices', rules: 'Rules' }; // parts of the main page she can hide
+// Her words if she changed them, the original if not. Safe to put in a page: anything she types is shown as text.
+const w = (s, k, vars = {}) => esc(s.texts?.[k] || DEFAULT[k]).replace(/\{(\w+)\}/g, (m, v) => v in vars ? vars[v] : m);
+const allWords = s => Object.fromEntries(Object.keys(DEFAULT).map(k => ['t_' + k, w(s, k, { name: esc(s.name), telegram: esc(s.telegram), phones: PHONES })]));
+const shows = (s, part) => !s.hide?.includes(part);
+
+/* ---------- the look: colours, fonts and the order of the main page ---------- */
+const colours = (night, deep, plum, cream, soft, fire, ink, gold, line, edge, glow1, glow2, light) => ({ night, deep, plum, cream, soft, fire, ink, gold, line, edge, glow1, glow2, light });
+const THEMES = {
+  plum: ['Plum and coral', colours('#2b0a22', '#1d0617', '#47163a', '#fff0e2', '#e3b9c4', '#ff5b3e', '#2b0a22', '#ffc48a', '#6b3557', '#8d5577', '#a3264f', '#7a2a6b')],
+  night: ['Midnight blue', colours('#0b1430', '#070d22', '#1c2a55', '#eef3ff', '#aab8e0', '#4da3ff', '#06102a', '#ffd27a', '#2c3d70', '#4a5d95', '#1f4fa8', '#5b2a9e')],
+  gold: ['Black and gold', colours('#121110', '#080808', '#27231b', '#fbf4e6', '#c9bda3', '#e0b04a', '#141109', '#f3d58a', '#3a3428', '#5e5440', '#5a4515', '#3a2a10')],
+  emerald: ['Emerald', colours('#06201a', '#031510', '#0f3a2e', '#eafff6', '#9fd3bf', '#2fd38f', '#04140e', '#ffd27a', '#1e5041', '#3a7663', '#0f6b4b', '#1d4f6b')],
+  red: ['Deep red', colours('#240607', '#170304', '#451014', '#fff0ee', '#e6b3b0', '#ff3b47', '#240607', '#ffc48a', '#6a2226', '#8e4246', '#9c1622', '#6b0f3a')],
+  rose: ['Light pink', colours('#fff1f3', '#ffe3ea', '#ffd2dc', '#3a0d1f', '#7a4a5c', '#e0336b', '#ffffff', '#ffb37a', '#f0b8c6', '#d891a6', '#ffc0cf', '#ffd9c2', true)],
+};
+const FONTS = {
+  young: ['Young Serif (soft, classic)', '"Young Serif",Georgia,serif', 400],
+  sans: ['Instrument Sans (clean, modern)', '"Instrument Sans",system-ui,sans-serif', 600],
+  classic: ['Georgia (book style)', 'Georgia,"Times New Roman",serif', 400],
+  system: ['The phone’s own font', 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', 600],
+};
+const BODY_FONTS = { sans: FONTS.sans, system: FONTS.system, classic: FONTS.classic };
+const SECTIONS = { peek: ['Gallery preview', '.peek'], vip: ['VIP preview', '.vipzone'], steps: ['How a call works', '.steps'], price: ['Prices', '.price'], rules: ['Rules', '.rules'], contact: ['Message buttons at the bottom', '.contact'] };
+const LOOK = { theme: 'plum', accent: '', heading: 'young', body: 'sans', order: Object.keys(SECTIONS) };
+const lookOf = s => ({ ...LOOK, ...s.look });
+// Text on her own button colour: dark on light colours, white on dark ones.
+const onColour = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b > .4 ? '#1a1014' : '#ffffff'; };
+function themeCss(s) {
+  const l = lookOf(s), t = (THEMES[l.theme] || THEMES.plum)[1], h = FONTS[l.heading] || FONTS.young, b = BODY_FONTS[l.body] || BODY_FONTS.sans;
+  const vars = Object.entries(t).filter(([k]) => k !== 'light').map(([k, c]) => `--${k}:${c}`);
+  if (l.accent) vars.push(`--fire:${l.accent}`, `--on-fire:${onColour(l.accent)}`);
+  vars.push(`--display:${h[1]}`, `--display-weight:${h[2]}`, `--body:${b[1]}`);
+  return `:root{color-scheme:${t.light ? 'light' : 'dark'};${vars.join(';')}}\n` + l.order.map((k, i) => `main>${SECTIONS[k][1]}{order:${i + 1}}`).join('\n') + '\n';
+}
+async function saveLook(req, res) {
+  let d;
+  try { d = JSON.parse(await body(req, 5000)); } catch { throw new Oops(400, 'Not readable'); }
+  const look = { theme: d?.theme, accent: d?.accent || '', heading: d?.heading, body: d?.body, order: d?.order };
+  if (!Object.hasOwn(THEMES, look.theme)) throw new Oops(400, 'Please choose a colour theme.');
+  if (look.accent && !/^#[0-9a-f]{6}$/i.test(look.accent)) throw new Oops(400, 'That button colour doesn’t look right.');
+  if (!Object.hasOwn(FONTS, look.heading) || !Object.hasOwn(BODY_FONTS, look.body)) throw new Oops(400, 'Please choose the fonts.');
+  if (!Array.isArray(look.order) || look.order.length !== Object.keys(SECTIONS).length || !Object.keys(SECTIONS).every(k => look.order.includes(k))) throw new Oops(400, 'The order of the parts got mixed up. Reload the studio and try again.');
+  await site.updateOne({ _id: 'site' }, { $set: { look } }, { upsert: true });
+  kept.delete('site');
+  json(res, look);
+}
 const MAX_PHOTO = 3 * 1024 * 1024, MAX_VIDEO = 50 * 1024 * 1024, MAX_ITEMS = 60, DAY = 864e5;
 class Oops extends Error { constructor(status, text) { super(text); this.status = status; } }
 
@@ -42,7 +142,8 @@ class Oops extends Error { constructor(status, text) { super(text); this.status 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const VIEWS = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'views')).map(f => [f.slice(0, -5), fs.readFileSync(path.join(ROOT, 'views', f), 'utf8')])); // restart after changing a page
 const read = name => VIEWS[name];
-const view = (name, words = {}) => read(name).replace('{{head}}', () => read('head')).replace('{{viewer}}', () => read('viewer')).replace(/\{\{(\w+)\}\}/g, (_, k) => words[k] ?? '');
+// With s (the site settings), every {{t_...}} in the page becomes her words.
+const view = (name, words = {}, s) => { if (s) words = { ...allWords(s), ...words }; return read(name).replace('{{head}}', () => read('head')).replace('{{viewer}}', () => read('viewer')).replace(/\{\{(\w+)\}\}/g, (_, k) => words[k] ?? ''); };
 const html = (res, status, text) => res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...(res.gzip && { 'Content-Encoding': 'gzip' }) }).end(res.gzip ? zlib.gzipSync(text) : text);
 const json = (res, data) => res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
 const go = (res, to, cookie) => res.writeHead(303, { Location: to, 'Cache-Control': 'no-store', ...(cookie && { 'Set-Cookie': cookie }) }).end();
@@ -64,7 +165,7 @@ function remember(key, load) {
   return value;
 }
 const settings = () => remember('site', async () => ({ ...START, ...await site.findOne({ _id: 'site' }, { projection: { _id: 0 } }) }));
-const mediaList = () => remember('media', () => photos.find({ pending: { $ne: true } }, { projection: { video: 1, caption: 1, vip: 1, tiny: 1 } }).sort({ order: 1 }).map(p => ({ id: String(p._id), video: !!p.video, caption: p.caption || '', vip: !!p.vip, tiny: !!p.tiny })).toArray());
+const mediaList = () => remember('media', () => photos.find({ pending: { $ne: true } }, { projection: { video: 1, caption: 1, vip: 1, framed: 1 } }).sort({ order: 1 }).map(p => ({ id: String(p._id), video: !!p.video, caption: p.caption || '', vip: !!p.vip, frames: !!p.framed })).toArray());
 const free = list => list.filter(x => !x.vip), vipOnly = list => list.filter(x => x.vip);
 const today = () => new Date().toISOString().slice(0, 10);
 const count = what => days.updateOne({ _id: today() }, { $inc: { [what]: 1 } }, { upsert: true }).catch(e => console.error('Counting failed:', e.message));
@@ -140,18 +241,18 @@ async function members(req, res, id, part) {
 let vipMisses = []; // wrong VIP passwords, counted for everyone together
 async function vipSignIn(req, res) {
   vipMisses = vipMisses.filter(t => t > Date.now() - 15 * 60e3);
-  if (vipMisses.length >= 60) return vipPage(req, res, false, 'Too many tries. Please wait 15 minutes.');
+  if (vipMisses.length >= 60) return vipPage(req, res, false, 'busy:Too many tries. Please wait 15 minutes.');
   const typed = plain(new URLSearchParams((await body(req, 4096)).toString()).get('password') || '');
   let v = typed && [...(await memberMap()).values()].find(x => same(plain(x.code), typed));
-  if (!v) { vipMisses.push(Date.now()); return vipPage(req, res, false, 'That password isn’t right. Check it, or message me for yours.'); }
-  if (v.ends && left(v) <= 0) return vipPage(req, res, false, 'Your VIP time is over. Message me to renew, and you can use the same password again.');
+  if (!v) { vipMisses.push(Date.now()); return vipPage(req, res, false, 'vipWrong'); }
+  if (v.ends && left(v) <= 0) return vipPage(req, res, false, 'vipOver');
   // This phone keeps its place if it signed in before. A new phone takes one of the 3 places, if one is free.
   const before = await vipOf(req);
   let phone = (before.member || before.ended || before.waiting)?._id === v._id ? before.phone : '';
   if (!phone) {
     phone = crypto.randomBytes(8).toString('base64url');
     const { modifiedCount } = await vips.updateOne({ _id: v._id, [`phones.${PHONES - 1}`]: { $exists: false } }, { $push: { phones: { id: phone, at: new Date() } } });
-    if (!modifiedCount) return vipPage(req, res, false, `This password is already used on ${PHONES} phones. Sign out on one of them, or message me.`);
+    if (!modifiedCount) return vipPage(req, res, false, 'vipFull');
   }
   if (!v.ends) {
     const start = new Date();
@@ -161,55 +262,67 @@ async function vipSignIn(req, res) {
   go(res, '/vip', cookie(req, 'vip', ticket(v, phone), left(v) / DAY));
 }
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></svg>';
-// Only the picture is blurred. The description is shown to everyone, so they know what they'd get.
-const locked = x => `<figure data-kind="${x.video ? 'video' : 'photo'}"><a class="locked" href="/vip" aria-label="VIP ${x.video ? 'video' : 'photo'}${x.caption ? ': ' + esc(x.caption) : ''}">${x.tiny ? `<img src="/photo/${x.id}?tiny" alt="" loading="lazy">` : ''}<span>${lock}VIP${x.video ? ' video' : ''}</span></a>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
+const badge = `<span class="badge">${lock}VIP</span>`;
+// For people without VIP: the picture and description as usual, marked VIP. Tapping it asks them to join VIP.
+const locked = x => `<figure data-kind="${x.video ? 'video' : 'photo'}" data-vip><button type="button" data-join aria-label="VIP ${x.video ? 'video' : 'photo'}, join VIP to ${x.video ? 'watch' : 'see'} it${x.caption ? ': ' + esc(x.caption) : ''}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${x.frames ? `<span class="frames" data-frames="/photo/${x.id}?frames"></span>` : ''}${x.video ? '<span class="play"></span>' : ''}${badge}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
 const vipWord = list => { const v = list.filter(x => x.video).length, p = list.length - v; return [p && `${p} photo${p > 1 ? 's' : ''}`, v && `${v} video${v > 1 ? 's' : ''}`].filter(Boolean).join(' and '); };
-const askVip = '<a class="btn" href="/go/telegram" target="_blank" rel="noopener">Ask me for VIP</a>';
+const askVip = (s, look = 'btn') => `<a class="${look}" href="/go/telegram" target="_blank" rel="noopener">${w(s, 'vipAsk')}</a>`;
 // On the main page: real pictures for VIP members, blurred ones for everyone else.
-const vipTeaser = (list, member, name) => list.length ? `<section class="vipzone"><div class="row"><h2>VIP</h2>${member ? `<a class="btn" href="/vip">See all ${list.length}</a>` : ''}</div>
-  <p class="lead">${member ? `You’re in. ${vipWord(list)} just for VIP.` : `${vipWord(list)} only for VIP. Message me to get VIP, and once you’ve paid I’ll send you your password.`}</p>
-  <div class="tiles">${list.slice(0, 4).map(x => member ? tile(x, name) : locked(x)).join('')}</div>
-  ${member ? '' : `<div class="ways">${askVip}<a class="btn quiet" href="/vip">I have a password</a></div>`}</section>` : '';
+const vipTeaser = (s, list, member) => list.length ? `<section class="vipzone"><div class="row"><h2>${w(s, 'vipTitle')}</h2>${member ? `<a class="btn" href="/vip">${w(s, 'seeAll', { count: list.length })}</a>` : ''}</div>
+  <p class="lead">${w(s, member ? 'vipTeaserIn' : 'vipTeaser', { count: vipWord(list) })}</p>
+  <div class="tiles">${list.slice(0, 4).map(x => member ? tile(x, esc(s.name)) : locked(x)).join('')}</div>
+  ${member ? '' : `<div class="ways">${askVip(s)}<a class="btn quiet" href="/vip">${w(s, 'vipHave')}</a></div>`}</section>` : '';
 const daysLeft = v => { const n = Math.ceil(left(v) / DAY); return n > 1 ? `${n} more days` : 'less than a day more'; };
 async function vipPage(req, res, owner, error = '') {
   const [s, list] = await Promise.all([settings(), mediaList()]), name = esc(s.name), only = vipOnly(list);
-  if (!s.published && !owner) return html(res, 200, view('soon'));
-  if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name, to: '?to=vip' }));
+  if (!s.published && !owner) return html(res, 200, view('soon', {}, s));
+  if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name, to: '?to=vip' }, s));
   const { member, ended } = owner ? {} : await vipOf(req);
   if (member) vips.updateOne({ _id: member._id, seen: { $ne: today() } }, { $set: { seen: today() } }).catch(() => {});
-  if (!owner && !member) return html(res, error ? 401 : 200, view('vip', { name, note: '', title: 'VIP',
-    body: `<p class="lead">${only.length ? vipWord(only) + ', only' : 'Only'} for VIP. Pay ${name} for 7 or 30 days, and she’ll send you a password. Your days start the first time you sign in.</p>
-    <form class="vipin" method="post" action="/vip"><label for="password">Your VIP password</label><div class="write"><input id="password" name="password" autocomplete="current-password" autocapitalize="characters" required><button class="btn" type="submit">Open VIP</button></div>
-    <p class="err" role="alert">${esc(error || (ended ? 'Your VIP time is over. Message me to renew, and you can use the same password again.' : ''))}</p></form>
-    <div class="ways">${askVip}</div>
-    <div class="tiles">${only.map(locked).join('')}</div>` }));
-  html(res, 200, view('vip', { name, note: owner ? ownerNote(s) : '', title: 'VIP',
+  // error is the name of one of her texts, or "busy:" and a message of our own
+  const problem = error.startsWith('busy:') ? esc(error.slice(5)) : error ? w(s, error, { phones: PHONES }) : ended ? w(s, 'vipOver') : '';
+  if (!owner && !member) return html(res, error ? 401 : 200, view('vip', { name, note: '', title: w(s, 'vipTitle'), top: topBar(s, list, 'vip'),
+    body: `<p class="lead">${w(s, 'vipLocked', { count: vipWord(only) || 'Everything here', name })}</p>
+    <form class="vipin" method="post" action="/vip"><label for="password">${w(s, 'vipPassword')}</label><div class="write"><input id="password" name="password" autocomplete="current-password" autocapitalize="characters" required><button class="btn" type="submit">${w(s, 'vipOpen')}</button></div>
+    <p class="err" role="alert">${problem}</p></form>
+    <div class="ways">${askVip(s, 'btn quiet')}</div>
+    <div class="tiles">${only.map(locked).join('')}</div>` }, s));
+  html(res, 200, view('vip', { name, note: owner ? ownerNote(s) : '', title: w(s, 'vipTitle'), top: topBar(s, list, 'vip'),
     body: `${owner ? '<p class="lead">Only you and people with a VIP password that’s still running can see this page. <a href="/studio#vip">Manage VIP people</a></p>'
-      : `<div class="row"><p class="lead">Thank you for being VIP. Your VIP is open for ${daysLeft(member)}. Your password works on up to ${PHONES} phones. Sign out here to free this one.</p><form method="post" action="/vip/out"><button class="btn quiet" type="submit">Sign out</button></form></div>`}
-    ${only.length ? '' : '<p class="none">New VIP photos and videos are coming soon.</p>'}
-    <div class="tiles" id="tiles">${owner ? '<a class="add" href="/studio#photos"><span>+</span>Add VIP photos or videos</a>' : ''}${only.map(x => tile(x, name)).join('')}</div>` }));
+      : `<div class="row"><p class="lead">${w(s, 'vipWelcome', { days: daysLeft(member), phones: PHONES, name })}</p><form method="post" action="/vip/out"><button class="btn quiet" type="submit">Sign out</button></form></div>`}
+    ${only.length ? '' : `<p class="none">${w(s, 'vipEmpty')}</p>`}
+    <div class="tiles" id="tiles">${owner ? '<a class="add" href="/studio#photos"><span>+</span>Add VIP photos or videos</a>' : ''}${only.map(x => tile(x, name)).join('')}</div>` }, s));
 }
 
 /* ---------- the public page ---------- */
-const tile = (x, name) => `<figure data-kind="${x.video ? 'video' : 'photo'}"><button type="button" data-src="/${x.video ? 'video' : 'photo'}/${x.id}" data-still="/photo/${x.id}"${x.video ? ' data-video' : ''} aria-label="${x.video ? 'Play video' : 'Open photo'}${x.caption ? ': ' + esc(x.caption) : ` of ${name}`}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${x.video ? '<span class="play"></span>' : ''}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
-const ownerNote = s => `<p class="draft">${s.published ? 'Your page is open.' : 'Only you can see this page.'} <a href="/studio#photos">+ Add photos or videos</a> · <a href="/vip">VIP</a> · <a href="/inbox">Messages</a> · <a href="/studio">Studio</a></p>`;
+const tile = (x, name) => `<figure data-kind="${x.video ? 'video' : 'photo'}"${x.vip ? ' data-vip' : ''}><button type="button" data-src="/${x.video ? 'video' : 'photo'}/${x.id}" data-still="/photo/${x.id}"${x.video ? ' data-video' : ''} aria-label="${x.video ? 'Play video' : 'Open photo'}${x.caption ? ': ' + esc(x.caption) : ` of ${name}`}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${x.frames ? `<span class="frames" data-frames="/photo/${x.id}?frames"></span>` : ''}${x.video ? '<span class="play"></span>' : ''}${x.vip ? badge : ''}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
+const ownerNote = s => `<p class="draft"><span>${s.published ? 'Your page is open.' : 'Only you can see this page.'}</span> <a href="/studio#photos">+ Add photos or videos</a><a href="/studio#vip">VIP people</a><a href="/inbox">Messages</a><a href="/studio">Studio</a></p>`;
+// The bar at the top of the page, gallery and VIP: back, the pages, and a way to message her.
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const PLANE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11.5l5.5 2L11 20l3-4 4.5 3.3zM8.5 13.5 21 4"/></svg>';
+const topBar = (s, all, here) => `<header class="strip">${here === 'home' ? '' : `<a class="back" href="/">${ARROW}${w(s, 'back')}</a>`}<a class="home" href="/">${esc(s.name)}</a>
+  <nav class="tabs" aria-label="Pages">${[['home', '/', w(s, 'tabHome')], ['gallery', '/gallery', w(s, 'tabGallery')], (here === 'vip' || vipOnly(all).length) && ['vip', '/vip', w(s, 'tabVip')], s.chat && ['chat', '/chat', w(s, 'tabChat')]]
+    .filter(Boolean).map(([k, href, text]) => `<a href="${href}"${k === here ? ' aria-current="page"' : ''}>${text}</a>`).join('')}</nav>
+  ${here === 'home' ? '' : `<a class="btn" href="/go/telegram" target="_blank" rel="noopener">${PLANE}<span>${w(s, 'messageMe')}</span></a>`}</header>`;
 async function home(req, res, owner) {
   const [s, all] = await Promise.all([settings(), mediaList()]), name = esc(s.name), list = free(all);
-  if (!s.published && !owner) return html(res, 200, view('soon'));
-  if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name }));
+  if (!s.published && !owner) return html(res, 200, view('soon', {}, s));
+  if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name }, s));
   if (!owner && cookieOf(req, 'seen') !== today()) { res.setHeader('Set-Cookie', cookie(req, 'seen', today(), 1)); count('visitors'); }
   const shots = list.filter(x => !x.video).slice(0, 5), main = shots[0], peek = list.slice(0, 5);
   html(res, 200, view('home', {
-    name, headline: esc(s.headline), about: esc(s.about), status: s.status, statusText: STATUS[s.status], telegram: esc(s.telegram), note: owner ? ownerNote(s) : '',
-    ways: view('ways', { telegram: esc(s.telegram), discord: esc(s.discord), off: s.discord ? '' : 'hidden', chatOff: s.chat ? '' : 'hidden' }),
+    name, headline: esc(s.headline), about: esc(s.about), status: s.status, statusText: w(s, s.status), telegram: esc(s.telegram), note: owner ? ownerNote(s) : '',
+    ways: view('ways', { telegram: esc(s.telegram), discord: esc(s.discord), off: s.discord ? '' : 'hidden', chatOff: s.chat ? '' : 'hidden' }, s),
     slides: main ? shots.map((x, i) => i ? `<img data-later="/photo/${x.id}" alt="">` : `<img class="on" src="/photo/${x.id}" alt="${name}" fetchpriority="high">`).join('') : `<span class="initial" aria-hidden="true">${esc([...s.name][0])}</span>`,
     pause: shots.length > 1 ? '<button type="button" id="pause" aria-label="Pause photos"><i></i></button>' : '',
     mainCaption: main?.caption ? `<p class="cap">${esc(main.caption)}</p>` : '',
-    price: s.price ? `<section class="price"><h2>Prices</h2><p>${esc(s.price)}</p></section>` : '',
-    peek: peek.length ? `<section class="peek"><div class="row"><h2>My gallery</h2><a class="btn quiet" href="/gallery">See all ${list.length}</a></div><div class="tiles ${peek.length === 5 ? 'five' : ''}">${peek.map(x => tile(x, name)).join('')}</div></section>` : '',
-    vip: vipTeaser(vipOnly(all), owner || await isVip(req), name),
+    price: s.price && shows(s, 'price') ? `<section class="price"><h2>${w(s, 'pricesTitle')}</h2><p>${esc(s.price)}</p></section>` : '',
+    stepsOff: shows(s, 'steps') ? '' : 'hidden', rulesOff: shows(s, 'rules') && s.rules.trim() ? '' : 'hidden',
+    peek: peek.length && shows(s, 'peek') ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2><a class="btn quiet" href="/gallery">${w(s, 'seeAll', { count: list.length })}</a></div><div class="tiles ${peek.length === 5 ? 'five' : ''}">${peek.map(x => tile(x, name)).join('')}</div></section>` : '',
+    free: shows(s, 'free') ? await freeTimes(s) : '',
+    vip: shows(s, 'vip') ? vipTeaser(s, vipOnly(all), owner || await isVip(req)) : '', top: topBar(s, all, 'home'),
     rules: s.rules.split('\n').filter(x => x.trim()).map(x => `<li>${esc(x.trim())}</li>`).join(''),
-  }));
+  }, s));
 }
 async function gallery(req, res, owner) {
   const [s, all] = await Promise.all([settings(), mediaList()]), name = esc(s.name), list = free(all), n = all.filter(x => x.video).length;
@@ -217,17 +330,52 @@ async function gallery(req, res, owner) {
   // The VIP part of the gallery: the real thing for people who paid, blurred pictures with their descriptions for everyone else.
   const only = vipOnly(all), member = owner || await isVip(req);
   html(res, 200, view('gallery', {
-    name, note: owner ? ownerNote(s) : '', tiles: list.map(x => tile(x, name)).join(''),
-    vip: only.length ? `<a class="btn quiet" href="#vip">${lock}VIP ${only.length}</a>` : '',
-    vipsection: only.length || owner ? `<section class="vipzone" id="vip"><div class="row"><h2>${lock} VIP</h2></div>
-      <p class="lead">${owner ? 'Only you and people whose VIP password is still running see these.' : member ? 'You’re VIP, so these are yours to see. Please keep them to yourself.' : `${vipWord(only)} only for VIP. Message me to get VIP, and once you’ve paid I’ll send you your password.`}</p>
-      ${member ? '' : `<div class="ways">${askVip}<a class="btn quiet" href="/vip">I have a password</a></div>`}
-      <div class="tiles">${owner ? '<a class="add" href="/studio#photos"><span>+</span>Add VIP photos or videos</a>' : ''}${only.map(x => member ? tile(x, name) : locked(x)).join('')}</div></section>` : '',
+    name, note: owner ? ownerNote(s) : '', tiles: all.map(x => x.vip && !member ? locked(x) : tile(x, name)).join(''), top: topBar(s, all, 'gallery'),
     add: owner ? '<a class="add" href="/studio#photos"><span>+</span>Add photos or videos</a>' : '',
-    filters: n && n < all.length ? `<div class="filters" role="group" aria-label="Show"><button type="button" data-show="" aria-pressed="true">All ${all.length}</button><button type="button" data-show="photo" aria-pressed="false">Photos ${all.length - n}</button><button type="button" data-show="video" aria-pressed="false">Videos ${n}</button></div>` : '',
-    empty: all.length || owner ? '' : '<p class="none">New photos and videos are coming soon.</p>',
-  }));
+    filters: (n && n < all.length) || only.length ? `<div class="filters" role="group" aria-label="Show">${[['', 'All', all.length], ['photo', 'Photos', all.length - n], ['video', 'Videos', n], ['vip', 'VIP', only.length]].filter(([k, , c]) => !k || (c && c < all.length)).map(([k, t, c], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t} ${c}</button>`).join('')}</div>` : '',
+    empty: all.length || owner ? '' : `<p class="none">${w(s, 'galleryEmpty')}</p>`,
+  }, s));
 }
+
+/* ---------- her day: free for calls, booked, or personal ---------- */
+// Only "free" times are shown on the page. Booked and personal times, and every note, stay in the studio.
+const KINDS = ['free', 'booked', 'private'];
+const zoneOf = s => { try { return new Intl.DateTimeFormat('en', { timeZone: s.tz }).resolvedOptions().timeZone; } catch { return 'Africa/Kigali'; } };
+// The date and time where she is, as "2026-12-15" and "14:05".
+const hereNow = (zone, plusDays = 0) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(Date.now() + plusDays * DAY)).map(x => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+};
+const dayPlan = day => remember('plan:' + day, async () => (await plans.findOne({ _id: day }))?.blocks || []);
+async function freeTimes(s) {
+  const zone = zoneOf(s), now = hereNow(zone), next = hereNow(zone, 1);
+  const show = (blocks, after = '') => blocks.filter(b => b.kind === 'free' && b.to > after).map(b => `${b.from}–${b.to}`).join(' · ');
+  const [today, tomorrow] = [show(await dayPlan(now.day), now.time), show(await dayPlan(next.day))];
+  if (!today && !tomorrow) return '';
+  return `<div class="free">${today ? `<p>${w(s, 'freeToday', { times: today })}</p>` : ''}${tomorrow ? `<p>${w(s, 'freeTomorrow', { times: tomorrow })}</p>` : ''}<p class="zone">${w(s, 'freeZone', { zone: esc(zone.split('/').pop().replace(/_/g, ' ')) })}</p></div>`;
+}
+async function plan(req, res, day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Oops(400, 'Please choose a day.');
+  if (req.method === 'GET') return json(res, { blocks: await dayPlan(day), tz: zoneOf(await settings()) });
+  if (req.method !== 'PUT') throw new Oops(405, 'Not allowed');
+  let d;
+  try { d = JSON.parse(await body(req, 30000)); } catch { throw new Oops(400, 'Not readable'); }
+  const list = Array.isArray(d?.blocks) ? d.blocks : [];
+  if (list.length > 40) throw new Oops(400, 'That’s a lot of times for one day. Keep it to 40.');
+  const blocks = list.map(b => ({ from: String(b?.from || ''), to: String(b?.to || ''), kind: b?.kind, note: String(b?.note || '').trim().slice(0, 200) }));
+  for (const b of blocks) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.from) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.to)) throw new Oops(400, 'Each time needs a start and an end.');
+    if (b.to <= b.from) throw new Oops(400, `${b.from}–${b.to}: the end must be after the start.`);
+    if (!KINDS.includes(b.kind)) throw new Oops(400, 'Please choose free, booked or personal for each time.');
+  }
+  blocks.sort((a, b) => a.from.localeCompare(b.from));
+  await (blocks.length ? plans.replaceOne({ _id: day }, { blocks }, { upsert: true }) : plans.deleteOne({ _id: day }));
+  // Her timezone comes from her phone, so the page shows her times correctly.
+  try { new Intl.DateTimeFormat('en', { timeZone: d.tz }); await site.updateOne({ _id: 'site' }, { $set: { tz: d.tz } }, { upsert: true }); kept.delete('site'); } catch {}
+  kept.delete('plan:' + day);
+  json(res, { blocks });
+}
+const tidyPlans = () => plans.deleteMany({ _id: { $lt: new Date(Date.now() - 60 * DAY).toISOString().slice(0, 10) } }); // old days go after 2 months
 
 /* ---------- the owner's changes ---------- */
 async function saveSite(req, res) {
@@ -250,6 +398,22 @@ async function saveSite(req, res) {
   await site.updateOne({ _id: 'site' }, { $set: set }, { upsert: true });
   kept.delete('site');
   json(res, set);
+}
+// Her own words for the page. Only the ones she changed are kept, so later improvements to the originals still reach her.
+async function saveWords(req, res) {
+  let d;
+  try { d = JSON.parse(await body(req, 100000)); } catch { throw new Oops(400, 'Not readable'); }
+  const texts = {};
+  for (const [k, v] of Object.entries(d?.texts || {})) {
+    if (!Object.hasOwn(DEFAULT, k)) continue;
+    const t = String(v ?? '').trim();
+    if (t.length > 600) throw new Oops(400, 'One of your texts is too long. Keep each under 600 letters.');
+    if (t && t !== DEFAULT[k]) texts[k] = t;
+  }
+  const hide = (Array.isArray(d?.hide) ? d.hide : []).filter(x => Object.hasOwn(PARTS, x));
+  await site.updateOne({ _id: 'site' }, { $set: { texts, hide } }, { upsert: true });
+  kept.delete('site');
+  json(res, { texts, hide });
 }
 const small = new Map(); // the little pictures visitors see most, kept ready
 // Every photo arrives here. A video sends its still picture first, and stays hidden until the video itself is in.
@@ -284,11 +448,16 @@ async function changeMedia(req, res, _id, part) {
   if (req.method === 'DELETE' && !part) await remove(_id);
   else if (req.method !== 'PUT' || !part) throw new Oops(405, 'Not allowed');
   else if (part === 'video') await addVideo(req, _id);
-  else if (part === 'small' || part === 'tiny') {
-    // "tiny" is a picture a few dots wide. Visitors without VIP see it blurred, so they know something is there.
-    const data = await body(req, part === 'tiny' ? 8000 : 500000);
+  else if (part === 'frames') {
+    // A strip of 6 small pictures from across a video. Tiles flip through them, so people see what's in it.
+    const data = await body(req, 900000);
+    if (data.length < 3 || data.readUIntBE(0, 3) !== 0xffd8ff) throw new Oops(400, 'That isn’t a picture.');
+    await photos.updateOne({ _id, video: true }, { $set: { frames: data, framed: true } });
+  }
+  else if (part === 'small') {
+    const data = await body(req, 500000);
     if (data.length < 3 || data.readUIntBE(0, 3) !== 0xffd8ff) throw new Oops(400, 'That isn’t a photo.');
-    await photos.updateOne({ _id }, { $set: { [part]: data } });
+    await photos.updateOne({ _id }, { $set: { small: data } });
   }
   else if (part === 'vip' || part === 'free') await photos.updateOne({ _id }, { $set: { vip: part === 'vip' } });
   else if (part === 'caption') {
@@ -448,6 +617,11 @@ async function route(req, res) {
   if (at === 'GET /') return home(req, res, owner);
   if (at === 'GET /gallery') return gallery(req, res, owner);
   if (at === 'POST /enter') return go(res, searchParams.get('to') === 'vip' ? '/vip' : '/', cookie(req, 'adult', '1', 30));
+  if (at === 'GET /theme.css') {
+    const css = themeCss(await settings()), tag = `"${crypto.createHash('sha256').update(css).digest('hex').slice(0, 16)}"`;
+    if (req.headers['if-none-match']?.replace(/^W\//, '') === tag) return res.writeHead(304, { ETag: tag }).end();
+    return res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', ETag: tag, 'Cache-Control': 'no-cache' }).end(css);
+  }
   if (at === 'GET /robots.txt') return res.writeHead(200, { 'Content-Type': 'text/plain' }).end('User-agent: *\nDisallow: /studio\nDisallow: /vip\n');
   if (at === 'GET /vip') return vipPage(req, res, owner);
   if (at === 'POST /vip') return vipSignIn(req, res);
@@ -471,18 +645,19 @@ async function route(req, res) {
   if (photo) {
     if (!owner && (cookieOf(req, 'adult') !== '1' || !(await settings()).published)) throw new Oops(404, 'Not found');
     const item = (await mediaList()).find(x => x.id === photo);
-    if (kind === 'photo' && searchParams.has('tiny')) { // the blurred VIP preview, open to every adult visitor
-      const t = item?.tiny && (await photos.findOne({ _id: new ObjectId(photo) }, { projection: { tiny: 1 } }))?.tiny?.buffer;
-      if (!t) throw new Oops(404, 'Not found');
-      return res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': t.length, 'Cache-Control': 'private, max-age=604800, immutable' }).end(t);
-    }
-    if (!owner && (!item || (item.vip && !await isVip(req)))) throw new Oops(404, 'Not found');
+    // Everyone sees the small picture of a VIP photo or video, marked VIP. Opening it large or playing it is for VIP only.
+    const little = kind === 'photo' && searchParams.has('small'), strip = kind === 'photo' && searchParams.has('frames'), shut = !owner && item?.vip && !await isVip(req);
+    if (!owner && (!item || (shut && !little && !strip))) throw new Oops(404, 'Not found');
     if (kind === 'video') return sendVideo(req, res, new ObjectId(photo));
-    const little = searchParams.has('small');
+    if (strip) { // the preview frames, open to every adult visitor like the small picture
+      const f = item?.frames && (await photos.findOne({ _id: new ObjectId(photo) }, { projection: { frames: 1 } }))?.frames?.buffer;
+      if (!f) throw new Oops(404, 'Not found');
+      return res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': f.length, 'Cache-Control': 'private, max-age=604800, immutable' }).end(f);
+    }
     let data = little && small.get(photo);
     if (!data) {
       const p = await photos.findOne({ _id: new ObjectId(photo) }, { projection: little ? { small: 1 } : { data: 1 } });
-      data = (p?.small || p?.data || (p && (await photos.findOne({ _id: p._id }, { projection: { data: 1 } }))?.data))?.buffer;
+      data = (p?.small || (!shut && (p?.data || (p && (await photos.findOne({ _id: p._id }, { projection: { data: 1 } }))?.data))))?.buffer; // never the big one in its place
       if (!data) throw new Oops(404, 'Not found');
       if (p.small) { if (small.size >= 120) small.delete(small.keys().next().value); small.set(photo, data); }
     }
@@ -492,7 +667,7 @@ async function route(req, res) {
     if (owner) return go(res, '/inbox');
     const s = await settings();
     if (!s.published || !s.chat || cookieOf(req, 'adult') !== '1') return go(res, '/');
-    return html(res, 200, view('chat', { name: esc(s.name), status: s.status, statusText: STATUS[s.status] }));
+    return html(res, 200, view('chat', { name: esc(s.name), status: s.status, statusText: w(s, s.status) }, s));
   }
   if (url === '/api/chat') return visitorChat(req, res, after);
   if (at === 'GET /inbox') return owner ? html(res, 200, view('inbox')) : go(res, '/studio');
@@ -500,8 +675,11 @@ async function route(req, res) {
   if (at === 'GET /studio') return html(res, 200, view(owner ? 'studio' : 'login'));
   if (url.startsWith('/api/')) {
     if (!owner) throw new Oops(401, 'Please sign in again.');
-    if (at === 'GET /api/site') return json(res, { site: await settings(), media: await mediaList(), days: await days.find().sort({ _id: -1 }).limit(30).toArray() });
+    if (at === 'GET /api/site') return json(res, { site: await settings(), media: await mediaList(), days: await days.find().sort({ _id: -1 }).limit(30).toArray() , words: TEXTS, parts: PARTS, looks: { themes: THEMES, fonts: FONTS, bodyFonts: BODY_FONTS, sections: SECTIONS, look: lookOf(await settings()) } });
     if (at === 'PUT /api/site') return saveSite(req, res);
+    if (at === 'PUT /api/words') return saveWords(req, res);
+    if (at === 'PUT /api/look') return saveLook(req, res);
+    if (url === '/api/plan') return plan(req, res, searchParams.get('day') || '');
     if (at === 'PUT /api/media') return addMedia(req, res, searchParams.has('video'), searchParams.has('vip'));
     const member = /^\/api\/vip(?:\/([\w-]{12})(?:\/(code|renew|phones))?)?$/.exec(url);
     if (member) return members(req, res, member[1], member[2]);
@@ -509,7 +687,7 @@ async function route(req, res) {
     if (url === '/api/alerts' || url.startsWith('/api/alerts/')) return alerts(req, res, url.slice(11));
     const talk = /^\/api\/inbox(?:\/([0-9a-f]{32})(?:\/(block|unblock))?)?$/.exec(url);
     if (talk) return inbox(req, res, talk[1], talk[2], after);
-    const [, id, part] = /^\/api\/media\/([0-9a-f]{24})(?:\/(video|small|tiny|vip|free|caption|first))?$/.exec(url) || [];
+    const [, id, part] = /^\/api\/media\/([0-9a-f]{24})(?:\/(video|small|frames|vip|free|caption|first))?$/.exec(url) || [];
     if (id) return changeMedia(req, res, new ObjectId(id), part);
   }
   throw new Oops(404, 'Not found');
@@ -528,6 +706,6 @@ http.createServer(async (req, res) => {
     res.writeHead(e.status || 500, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...(e.status === 413 && { Connection: 'close' }) }).end(e.status ? e.message : 'Something went wrong. Please try again.');
   }
 }).listen(PORT, () => console.log(`Page: http://localhost:${PORT}   Studio: http://localhost:${PORT}/studio`));
-const tidy = () => tidyChats().catch(e => console.error('Tidying chats failed:', e.message));
+const tidy = () => Promise.all([tidyChats(), tidyPlans()]).catch(e => console.error('Tidying failed:', e.message));
 setInterval(tidy, DAY).unref();
 db.command({ ping: 1 }).then(() => { console.log('Connected to MongoDB'); return tidy(); }, e => console.error('MongoDB is not answering:', e.message));

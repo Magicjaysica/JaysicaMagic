@@ -6,16 +6,24 @@
 <meta name="robots" content="noindex">
 </head>
 <body class="studio">
-<header><h1>Your studio</h1><nav><a href="/inbox" id="inbox">Messages</a><a href="/" target="_blank">See my page</a><a href="/gallery" target="_blank">Gallery</a><a href="/vip" target="_blank">VIP</a><button type="button" id="out">Sign out</button></nav></header>
+<header><h1>Your studio</h1><nav aria-label="Studio"><a href="#plan">My day</a><a href="/inbox" id="inbox">Messages</a><a href="/" target="_blank">My page</a><a href="/gallery" target="_blank">Gallery</a><a href="/vip" target="_blank">VIP</a><a href="#vip">VIP people</a><a href="#words">Words</a><a href="#look">Look</a><button type="button" id="out">Sign out</button></nav></header>
 <main>
   <section><h2>Last 30 days</h2><dl id="stats"></dl></section>
+  <section id="plan">
+    <h2>My day</h2>
+    <p>Plan your times. <b>Free for calls</b> shows on your page for today and tomorrow. <b>Booked</b> and <b>Personal</b> times, and all notes, only you see.</p>
+    <div class="dayhead"><button type="button" class="round" id="pprev" aria-label="Day before">‹</button><input type="date" id="pday" aria-label="Day"><button type="button" class="round" id="pnext" aria-label="Day after">›</button></div>
+    <ol id="blocks"></ol>
+    <button type="button" class="btn quiet" id="padd">+ Add a time</button>
+    <div class="save"><button class="btn" type="button" id="psave">Save my day</button><p id="psay" role="status"></p></div>
+  </section>
   <section id="photos">
     <h2>Photos and videos</h2>
     <p>Tap the plus to add some, then write a description under each. Videos can be up to 50 MB. Location details are removed before anything is sent.</p>
     <fieldset class="where">
       <legend>New photos and videos go to</legend>
       <label class="tick"><input type="radio" name="where" value="free" checked><span><b>Free</b>, on your page for everyone</span></label>
-      <label class="tick"><input type="radio" name="where" value="vip"><span><b>VIP</b>, only for people you give a VIP link to</span></label>
+      <label class="tick"><input type="radio" name="where" value="vip"><span><b>VIP</b>, only for people with a VIP password</span></label>
     </fieldset>
     <p id="pmsg" role="status"></p>
     <div id="media"></div>
@@ -72,6 +80,30 @@
     </section>
     <div class="save"><button class="btn" type="submit">Save changes</button><p id="msg" role="status"></p></div>
   </form>
+  <section id="look">
+    <h2>Look of your page</h2>
+    <p>Pick colours, fonts and the order of the parts of your main page. Save, then open your page to see it.</p>
+    <h3>Colours</h3>
+    <div id="themes" role="radiogroup" aria-label="Colour theme"></div>
+    <label class="tick"><input type="checkbox" id="ownColour"><span>Use my own button colour</span></label>
+    <input type="color" id="accent" value="#ff5b3e" aria-label="Button colour" hidden>
+    <h3>Fonts</h3>
+    <label for="heading">Headings</label><select id="heading"></select>
+    <label for="bodyFont">Text</label><select id="bodyFont"></select>
+    <p class="sample" id="sample"><b>Let’s talk face to face.</b>Private one-to-one video calls.</p>
+    <h3>Order of your main page</h3>
+    <p class="hint">Your photo and headline always come first.</p>
+    <ol id="order"></ol>
+    <div class="save"><button class="btn" type="button" id="lsave">Save look</button><p id="lsay" role="status"></p></div>
+  </section>
+  <section id="words">
+    <h2>Words on your page</h2>
+    <p>Change any word your visitors see. Empty a box to go back to the original. Words in {curly brackets} are filled in for you: <b>{name}</b> your name, <b>{telegram}</b> your Telegram, <b>{count}</b> how many photos and videos, <b>{days}</b> VIP time left, <b>{phones}</b> how many phones a VIP password works on.</p>
+    <h3>Show on my main page</h3>
+    <div id="parts"></div>
+    <div id="texts"></div>
+    <div class="save"><button class="btn" type="button" id="wsave">Save words</button><p id="wsay" role="status"></p></div>
+  </section>
 </main>
 <script src="/studio.js"></script>
 </body>

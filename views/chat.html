@@ -6,12 +6,12 @@
 <meta name="robots" content="noindex">
 </head>
 <body class="chat">
-<header><a href="/">Back</a><h1>{{name}}</h1><p class="status {{status}}">{{statusText}}</p></header>
+<header><a class="back" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>{{t_back}}</a><h1>{{name}}</h1><p class="status {{status}}">{{statusText}}</p></header>
 <main>
-  <div id="messages" role="log" aria-label="Messages" tabindex="0"><div id="empty"><h2>Say hi</h2><p>{{name}} replies here, so come back to this page in this same browser. Chats are deleted after 30 quiet days.</p></div></div>
+  <div id="messages" role="log" aria-label="Messages" tabindex="0"><div id="empty"><h2>{{t_chatTitle}}</h2><p>{{t_chatText}}</p></div></div>
   <form id="send">
-    <div id="who" hidden><label for="name">What should I call you?</label><input id="name" maxlength="40" autocomplete="off" placeholder="A nickname is fine"></div>
-    <div class="write"><textarea id="text" rows="2" maxlength="1000" aria-label="Your message" placeholder="Write a message…"></textarea><button class="btn" type="submit">Send</button></div>
+    <div id="who" hidden><label for="name">{{t_chatName}}</label><input id="name" maxlength="40" autocomplete="off" placeholder="A nickname is fine"></div>
+    <div class="write"><textarea id="text" rows="2" maxlength="1000" aria-label="Your message" placeholder="{{t_chatWrite}}"></textarea><button class="btn" type="submit">Send</button></div>
   </form>
   <p id="say" role="status"></p>
 </main>
