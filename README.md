@@ -37,7 +37,7 @@ Free times for today and tomorrow show on the main page in her time zone (taken 
 
 ## Moving previews
 When a video is added, the studio takes 6 pictures from across it. Video tiles flip through them when the mouse is over them, or while they're on screen on a phone.
-Videos added before this have a **Make moving preview** button in the studio. VIP videos get previews too, but the video itself still only plays for VIP.
+Videos added before this get one button in the studio, "Make moving previews for N older videos", or a button on each video. VIP videos get previews too, but the video itself still only plays for VIP.
 
 ## Look of the page
 In the studio under **Look**: 6 colour themes (one light), her own button colour, fonts for headings and text, and the order of the main page's parts.

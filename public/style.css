@@ -216,3 +216,75 @@ textarea{resize:vertical}::placeholder{color:color-mix(in srgb,var(--soft) 70%,t
   #media{grid-template-columns:repeat(2,minmax(0,1fr))}#plus{grid-column:1/-1;min-height:170px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* ---------- polish: movement and light (all of it switches off with reduced motion, above) ---------- */
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+@keyframes up{from{opacity:0;transform:translateY(22px)}}
+@keyframes popin{from{opacity:0;transform:translateY(18px) scale(.95)}}
+@keyframes fade{from{opacity:0}}
+@keyframes drift{to{transform:translate(5%,4%) scale(1.1)}}
+@keyframes shine{0%,72%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+@keyframes nudge{0%,90%,100%{transform:none}93%{transform:scale(1.05)}96%{transform:scale(.98)}}
+
+/* things rise into place as they scroll in (only when the script is there to bring them back) */
+.rise{opacity:0;transform:translateY(28px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.rise.in{opacity:1;transform:none}
+.tiles figure.pop{animation:popin .45s cubic-bezier(.2,.8,.2,1) backwards}
+
+/* the opening: her photo and words glide in, with a slow glow behind them */
+.hero{position:relative;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:-5% -15%;z-index:-1;pointer-events:none;background:radial-gradient(38% 42% at 28% 45%,color-mix(in srgb,var(--glow1) 55%,transparent),transparent 70%),radial-gradient(32% 36% at 78% 30%,color-mix(in srgb,var(--glow2) 50%,transparent),transparent 70%);filter:blur(30px);animation:drift 16s ease-in-out infinite alternate}
+.phone{transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.7,.2,1);animation:popin 1s cubic-bezier(.2,.8,.2,1) backwards}
+.say>*{animation:up .8s cubic-bezier(.2,.7,.2,1) backwards}
+.say>:nth-child(2){animation-delay:.1s}.say>:nth-child(3){animation-delay:.18s}.say>:nth-child(4){animation-delay:.26s}.say>:nth-child(5){animation-delay:.34s}.say>:nth-child(6){animation-delay:.42s}
+.say .ways .btn:first-child{animation:nudge 7s 4s infinite}
+.free{animation:up .8s .3s backwards}
+
+/* buttons: a press when tapped, a glow and a passing shine on the main ones */
+.btn:not(.bar){position:relative}
+.btn{overflow:hidden;transition:background .2s,transform .15s,box-shadow .3s}
+.btn:active{transform:scale(.97)}
+.btn:not(.quiet,.pale):hover{box-shadow:0 12px 30px -10px color-mix(in srgb,var(--fire) 75%,transparent)}
+.btn:not(.quiet,.pale):not(.strip *)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 30%,#ffffff59 50%,transparent 70%);transform:translateX(-120%)}
+.btn:not(.quiet,.pale):not(.strip *):hover::after{transform:translateX(120%);transition:transform .8s}
+.tabs a,.back,.filters button{transition:background .2s,color .2s,transform .15s}.tabs a:active,.back:active,.filters button:active{transform:scale(.95)}
+
+/* the bar at the top lifts off the page once you scroll */
+.strip{transition:box-shadow .3s}.strip.scrolled{box-shadow:0 1px 0 var(--line),0 12px 30px -14px #000}
+
+/* photos and videos: lift, a glow in her colour, and a light that follows the mouse */
+.tiles button{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s}
+.tiles button::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),#ffffff2e,transparent 60%)}
+@media(hover:hover){
+  .tiles button:hover{transform:translateY(-6px);box-shadow:0 24px 44px -20px #000,0 0 0 2px color-mix(in srgb,var(--fire) 70%,transparent)}
+  .tiles button:hover::after{opacity:1}
+  .tiles button:hover .play{transform:scale(1.08)}
+}
+.play{transition:transform .3s,opacity .3s}
+.tiles figcaption{transition:color .3s}.tiles figure:hover figcaption{color:var(--cream)}
+
+/* the VIP label shines now and then */
+.badge{overflow:hidden}
+.badge::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 35%,#ffffffb3 50%,transparent 65%);animation:shine 4.5s 1s infinite}
+
+/* "How a call works": each line draws itself in */
+.steps li{position:relative;border-top-color:transparent}
+.steps li::before{content:"";position:absolute;top:-2px;left:0;width:100%;height:2px;background:var(--fire);transform-origin:left}
+.steps.rise li::before{transform:scaleX(0);transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.steps.rise.in li::before{transform:scaleX(1)}.steps.rise.in li:nth-child(2)::before{transition-delay:.15s}.steps.rise.in li:nth-child(3)::before{transition-delay:.3s}
+
+/* pop-ups open gently, with the page blurred behind */
+#big[open]{animation:fade .25s ease-out}#show>*{animation:popin .35s cubic-bezier(.2,.8,.2,1)}
+#join[open]{animation:popin .4s cubic-bezier(.2,.9,.3,1.15)}
+#join::backdrop{backdrop-filter:blur(6px);animation:fade .3s}
+.lockbig{animation:popin .5s .1s cubic-bezier(.2,.9,.3,1.3) backwards}
+
+/* small pages: the card floats in */
+.solo .card{animation:popin .7s cubic-bezier(.2,.8,.2,1) backwards;box-shadow:0 30px 80px -30px #000}
+
+/* chat: each new message slides in */
+#messages>p{animation:up .3s ease-out backwards}
+
+/* her own yellow bar: buttons press too */
+.draft a{transition:background .2s,transform .15s}.draft a:active{transform:scale(.95)}

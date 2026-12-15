@@ -35,6 +35,19 @@ function drawMedia(list, focus) {
       el('button', { type: 'button', textContent: 'Delete', onclick: () => confirm(`Delete this ${what} for good?`) && send('', { method: 'DELETE' }, 'Deleted') }));
   }));
   if (focus) document.getElementById('c-' + focus)?.focus();
+  // Videos added before moving previews existed: one button makes all of theirs.
+  const missing = list.filter(x => x.video && !x.frames);
+  $('#allframes').hidden = !missing.length || adding;
+  $('#allframes').textContent = `Make moving previews for ${missing.length} older video${missing.length > 1 ? 's' : ''}`;
+  $('#allframes').onclick = async () => {
+    $('#allframes').disabled = true; let n = 0;
+    for (const x of missing) {
+      sayPhoto(`Making moving preview ${++n} of ${missing.length}… keep this page open.`);
+      try { await api(`media/${x.id}/frames`, { method: 'PUT', body: await readFrames(`/video/${x.id}`) }); } catch {}
+    }
+    $('#allframes').disabled = false;
+    try { const left = (await api('site')).media; drawMedia(left); const still = left.filter(x => x.video && !x.frames).length; sayPhoto(still ? `${still} couldn’t be read here. Try again on another phone or computer.` : 'All moving previews made.'); } catch (e) { sayPhoto(e.message); }
+  };
 }
 // Drawing a picture again makes it smaller and drops hidden details such as where it was taken.
 function toJpeg(source, width, height, most = 1600) {
