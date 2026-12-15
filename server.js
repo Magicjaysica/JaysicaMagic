@@ -126,14 +126,18 @@ function themeCss(s) {
 async function saveLook(req, res) {
   let d;
   try { d = JSON.parse(await body(req, 5000)); } catch { throw new Oops(400, 'Not readable'); }
+  const look = checkLook(d);
+  await site.updateOne({ _id: 'site' }, { $set: { look } }, { upsert: true });
+  kept.delete('site');
+  json(res, look);
+}
+function checkLook(d) {
   const look = { theme: d?.theme, accent: d?.accent || '', heading: d?.heading, body: d?.body, order: d?.order };
   if (!Object.hasOwn(THEMES, look.theme)) throw new Oops(400, 'Please choose a colour theme.');
   if (look.accent && !/^#[0-9a-f]{6}$/i.test(look.accent)) throw new Oops(400, 'That button colour doesn’t look right.');
   if (!Object.hasOwn(FONTS, look.heading) || !Object.hasOwn(BODY_FONTS, look.body)) throw new Oops(400, 'Please choose the fonts.');
   if (!Array.isArray(look.order) || look.order.length !== Object.keys(SECTIONS).length || !Object.keys(SECTIONS).every(k => look.order.includes(k))) throw new Oops(400, 'The order of the parts got mixed up. Reload the studio and try again.');
-  await site.updateOne({ _id: 'site' }, { $set: { look } }, { upsert: true });
-  kept.delete('site');
-  json(res, look);
+  return look;
 }
 const MAX_PHOTO = 3 * 1024 * 1024, MAX_VIDEO = 50 * 1024 * 1024, MAX_ITEMS = 60, DAY = 864e5;
 class Oops extends Error { constructor(status, text) { super(text); this.status = status; } }
@@ -144,7 +148,7 @@ const VIEWS = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'views')).map(f 
 const read = name => VIEWS[name];
 // With s (the site settings), every {{t_...}} in the page becomes her words.
 const view = (name, words = {}, s) => { if (s) words = { ...allWords(s), ...words }; return read(name).replace('{{head}}', () => read('head')).replace('{{viewer}}', () => read('viewer')).replace(/\{\{(\w+)\}\}/g, (_, k) => words[k] ?? ''); };
-const html = (res, status, text) => res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...(res.gzip && { 'Content-Encoding': 'gzip' }) }).end(res.gzip ? zlib.gzipSync(text) : text);
+const html = (res, status, text, prev) => (text = prev ? previewHtml(text) : text, res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...(res.gzip && { 'Content-Encoding': 'gzip' }) }).end(res.gzip ? zlib.gzipSync(text) : text));
 const json = (res, data) => res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
 const go = (res, to, cookie) => res.writeHead(303, { Location: to, 'Cache-Control': 'no-store', ...(cookie && { 'Set-Cookie': cookie }) }).end();
 const cookieOf = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([^;]*)`).exec(req.headers.cookie || '')?.[1] || '';
@@ -273,11 +277,12 @@ const vipTeaser = (s, list, member) => list.length ? `<section class="vipzone"><
   <div class="tiles">${list.slice(0, 4).map(x => member ? tile(x, esc(s.name)) : locked(x)).join('')}</div>
   ${member ? '' : `<div class="ways">${askVip(s)}<a class="btn quiet" href="/vip">${w(s, 'vipHave')}</a></div>`}</section>` : '';
 const daysLeft = v => { const n = Math.ceil(left(v) / DAY); return n > 1 ? `${n} more days` : 'less than a day more'; };
-async function vipPage(req, res, owner, error = '') {
-  const [s, list] = await Promise.all([settings(), mediaList()]), name = esc(s.name), only = vipOnly(list);
+async function vipPage(req, res, owner, error = '', prev = false) {
+  const [s0, list] = await Promise.all([settings(), mediaList()]), s = prev ? withDraft(s0) : s0, name = esc(s.name), only = vipOnly(list);
   if (!s.published && !owner) return html(res, 200, view('soon', {}, s));
   if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name, to: '?to=vip' }, s));
-  const { member, ended } = owner ? {} : await vipOf(req);
+  if (prev) owner = false;
+  const { member, ended } = owner || prev ? {} : await vipOf(req);
   if (member) vips.updateOne({ _id: member._id, seen: { $ne: today() } }, { $set: { seen: today() } }).catch(() => {});
   // error is the name of one of her texts, or "busy:" and a message of our own
   const problem = error.startsWith('busy:') ? esc(error.slice(5)) : error ? w(s, error, { phones: PHONES }) : ended ? w(s, 'vipOver') : '';
@@ -286,7 +291,7 @@ async function vipPage(req, res, owner, error = '') {
     <form class="vipin" method="post" action="/vip"><label for="password">${w(s, 'vipPassword')}</label><div class="write"><input id="password" name="password" autocomplete="current-password" autocapitalize="characters" required><button class="btn" type="submit">${w(s, 'vipOpen')}</button></div>
     <p class="err" role="alert">${problem}</p></form>
     <div class="ways">${askVip(s, 'btn quiet')}</div>
-    <div class="tiles">${only.map(locked).join('')}</div>` }, s));
+    <div class="tiles">${only.map(locked).join('')}</div>` }, s), prev);
   html(res, 200, view('vip', { name, note: owner ? ownerNote(s) : '', title: w(s, 'vipTitle'), top: topBar(s, list, 'vip'),
     body: `${owner ? '<p class="lead">Only you and people with a VIP password that’s still running can see this page. <a href="/studio#vip">Manage VIP people</a></p>'
       : `<div class="row"><p class="lead">${w(s, 'vipWelcome', { days: daysLeft(member), phones: PHONES, name })}</p><form method="post" action="/vip/out"><button class="btn quiet" type="submit">Sign out</button></form></div>`}
@@ -304,11 +309,12 @@ const topBar = (s, all, here) => `<header class="strip">${here === 'home' ? '' :
   <nav class="tabs" aria-label="Pages">${[['home', '/', w(s, 'tabHome')], ['gallery', '/gallery', w(s, 'tabGallery')], (here === 'vip' || vipOnly(all).length) && ['vip', '/vip', w(s, 'tabVip')], s.chat && ['chat', '/chat', w(s, 'tabChat')]]
     .filter(Boolean).map(([k, href, text]) => `<a href="${href}"${k === here ? ' aria-current="page"' : ''}>${text}</a>`).join('')}</nav>
   ${here === 'home' ? '' : `<a class="btn" href="/go/telegram" target="_blank" rel="noopener">${PLANE}<span>${w(s, 'messageMe')}</span></a>`}</header>`;
-async function home(req, res, owner) {
-  const [s, all] = await Promise.all([settings(), mediaList()]), name = esc(s.name), list = free(all);
+async function home(req, res, owner, prev) {
+  const [s0, all] = await Promise.all([settings(), mediaList()]), s = prev ? withDraft(s0) : s0, name = esc(s.name), list = free(all);
   if (!s.published && !owner) return html(res, 200, view('soon', {}, s));
   if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name }, s));
-  if (!owner && cookieOf(req, 'seen') !== today()) { res.setHeader('Set-Cookie', cookie(req, 'seen', today(), 1)); count('visitors'); }
+  if (prev) owner = false;
+  if (!owner && !prev && cookieOf(req, 'seen') !== today()) { res.setHeader('Set-Cookie', cookie(req, 'seen', today(), 1)); count('visitors'); }
   const shots = list.filter(x => !x.video).slice(0, 5), main = shots[0], peek = list.slice(0, 5);
   html(res, 200, view('home', {
     name, headline: esc(s.headline), about: esc(s.about), status: s.status, statusText: w(s, s.status), telegram: esc(s.telegram), note: owner ? ownerNote(s) : '',
@@ -320,21 +326,22 @@ async function home(req, res, owner) {
     stepsOff: shows(s, 'steps') ? '' : 'hidden', rulesOff: shows(s, 'rules') && s.rules.trim() ? '' : 'hidden',
     peek: peek.length && shows(s, 'peek') ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2><a class="btn quiet" href="/gallery">${w(s, 'seeAll', { count: list.length })}</a></div><div class="tiles ${peek.length === 5 ? 'five' : ''}">${peek.map(x => tile(x, name)).join('')}</div></section>` : '',
     free: shows(s, 'free') ? await freeTimes(s) : '',
-    vip: shows(s, 'vip') ? vipTeaser(s, vipOnly(all), owner || await isVip(req)) : '', top: topBar(s, all, 'home'),
+    vip: shows(s, 'vip') ? vipTeaser(s, vipOnly(all), owner || (!prev && await isVip(req))) : '', top: topBar(s, all, 'home'),
     rules: s.rules.split('\n').filter(x => x.trim()).map(x => `<li>${esc(x.trim())}</li>`).join(''),
-  }, s));
+  }, s), prev);
 }
-async function gallery(req, res, owner) {
-  const [s, all] = await Promise.all([settings(), mediaList()]), name = esc(s.name), list = free(all), n = all.filter(x => x.video).length;
+async function gallery(req, res, owner, prev) {
+  const [s0, all] = await Promise.all([settings(), mediaList()]), s = prev ? withDraft(s0) : s0, name = esc(s.name), list = free(all), n = all.filter(x => x.video).length;
   if (!owner && (!s.published || cookieOf(req, 'adult') !== '1')) return go(res, '/');
   // The VIP part of the gallery: the real thing for people who paid, blurred pictures with their descriptions for everyone else.
-  const only = vipOnly(all), member = owner || await isVip(req);
+  if (prev) owner = false;
+  const only = vipOnly(all), member = owner || (!prev && await isVip(req));
   html(res, 200, view('gallery', {
     name, note: owner ? ownerNote(s) : '', tiles: all.map(x => x.vip && !member ? locked(x) : tile(x, name)).join(''), top: topBar(s, all, 'gallery'),
     add: owner ? '<a class="add" href="/studio#photos"><span>+</span>Add photos or videos</a>' : '',
     filters: (n && n < all.length) || only.length ? `<div class="filters" role="group" aria-label="Show">${[['', 'All', all.length], ['photo', 'Photos', all.length - n], ['video', 'Videos', n], ['vip', 'VIP', only.length]].filter(([k, , c]) => !k || (c && c < all.length)).map(([k, t, c], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t} ${c}</button>`).join('')}</div>` : '',
     empty: all.length || owner ? '' : `<p class="none">${w(s, 'galleryEmpty')}</p>`,
-  }, s));
+  }, s), prev);
 }
 
 /* ---------- her day: free for calls, booked, or personal ---------- */
@@ -381,6 +388,16 @@ const tidyPlans = () => plans.deleteMany({ _id: { $lt: new Date(Date.now() - 60 
 async function saveSite(req, res) {
   let d;
   try { d = JSON.parse(await body(req, 50000)); } catch { throw new Oops(400, 'Not readable'); }
+  const set = checkSite(d);
+  set.confirmed = d.confirmed === true; set.published = d.published === true;
+  if (set.published && !set.confirmed) throw new Oops(400, 'Please tick the confirmation before you publish.');
+  if (set.confirmed && !(await settings()).confirmed) set.confirmedAt = new Date();
+  await site.updateOne({ _id: 'site' }, { $set: set }, { upsert: true });
+  kept.delete('site');
+  json(res, set);
+}
+// Everything on the main form except opening the page, which only Save does.
+function checkSite(d) {
   const text = (k, max) => { const v = String(d?.[k] ?? '').trim(); if (v.length > max) throw new Oops(400, `The ${k} is too long.`); return v; };
   const set = { name: text('name', 40), headline: text('headline', 90), about: text('about', 600), price: text('price', 600), rules: text('rules', 800) };
   set.telegram = text('telegram', 100).replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)?@?/i, '').replace(/\/$/, '');
@@ -392,17 +409,19 @@ async function saveSite(req, res) {
   if (!/^[a-z]\w{3,31}$/i.test(set.telegram)) throw new Oops(400, 'That Telegram username doesn’t look right.');
   if (set.discord && !/^[\w.]{2,32}$/.test(set.discord)) throw new Oops(400, 'That Discord username doesn’t look right.');
   if (!Object.hasOwn(STATUS, d.status)) throw new Oops(400, 'Please choose a status.');
-  set.status = d.status; set.confirmed = d.confirmed === true; set.published = d.published === true; set.chat = d.chat === true;
-  if (set.published && !set.confirmed) throw new Oops(400, 'Please tick the confirmation before you publish.');
-  if (set.confirmed && !(await settings()).confirmed) set.confirmedAt = new Date();
-  await site.updateOne({ _id: 'site' }, { $set: set }, { upsert: true });
-  kept.delete('site');
-  json(res, set);
+  set.status = d.status; set.chat = d.chat === true;
+  return set;
 }
 // Her own words for the page. Only the ones she changed are kept, so later improvements to the originals still reach her.
 async function saveWords(req, res) {
   let d;
   try { d = JSON.parse(await body(req, 100000)); } catch { throw new Oops(400, 'Not readable'); }
+  const words = checkWords(d);
+  await site.updateOne({ _id: 'site' }, { $set: words }, { upsert: true });
+  kept.delete('site');
+  json(res, words);
+}
+function checkWords(d) {
   const texts = {};
   for (const [k, v] of Object.entries(d?.texts || {})) {
     if (!Object.hasOwn(DEFAULT, k)) continue;
@@ -411,10 +430,29 @@ async function saveWords(req, res) {
     if (t && t !== DEFAULT[k]) texts[k] = t;
   }
   const hide = (Array.isArray(d?.hide) ? d.hide : []).filter(x => Object.hasOwn(PARTS, x));
-  await site.updateOne({ _id: 'site' }, { $set: { texts, hide } }, { upsert: true });
-  kept.delete('site');
-  json(res, { texts, hide });
+  return { texts, hide };
 }
+
+/* ---------- preview: her page with changes she hasn't saved, as a visitor sees it ---------- */
+// The studio sends what's on screen; nothing is saved and visitors never see it. Kept in memory for an hour.
+let draft = null;
+async function saveDraft(req, res) {
+  let d;
+  try { d = JSON.parse(await body(req, 200000)); } catch { throw new Oops(400, 'Not readable'); }
+  // A part with a mistake (say a Telegram name half typed) is left as saved; the rest still shows.
+  const next = {}, problems = [];
+  for (const [part, check] of [['site', checkSite], ['words', checkWords], ['look', d => ({ look: checkLook(d) })]]) {
+    if (!d?.[part]) continue;
+    try { Object.assign(next, check(d[part])); } catch (e) { problems.push(e.message); }
+  }
+  draft = { set: next, until: Date.now() + 36e5 };
+  json(res, { problems });
+}
+const withDraft = s => draft && draft.until > Date.now() ? { ...s, ...draft.set } : s;
+// A page opened inside the studio's preview frame, by her. Browsers mark pages opened in a frame.
+const previewing = (req, owner) => owner && req.headers['sec-fetch-dest'] === 'iframe';
+// In a preview the page uses the preview colours too.
+const previewHtml = page => page.replace('href="/theme.css"', `href="/theme.css?preview=${Date.now()}"`);
 const small = new Map(); // the little pictures visitors see most, kept ready
 // Every photo arrives here. A video sends its still picture first, and stays hidden until the video itself is in.
 async function addMedia(req, res, video, vip) {
@@ -614,16 +652,18 @@ const PUBLIC = new Map(fs.readdirSync(path.join(ROOT, 'public')).map(f => {
 }));
 async function route(req, res) {
   const { pathname: url, searchParams } = new URL(req.url, 'http://x'), after = searchParams.get('after') || '', owner = isOwner(req), at = `${req.method === 'HEAD' ? 'GET' : req.method} ${url}`;
-  if (at === 'GET /') return home(req, res, owner);
-  if (at === 'GET /gallery') return gallery(req, res, owner);
+  const prev = previewing(req, owner);
+  if (at === 'GET /') return home(req, res, owner, prev);
+  if (at === 'GET /gallery') return gallery(req, res, owner, prev);
   if (at === 'POST /enter') return go(res, searchParams.get('to') === 'vip' ? '/vip' : '/', cookie(req, 'adult', '1', 30));
   if (at === 'GET /theme.css') {
+    if (owner && searchParams.has('preview')) return res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' }).end(themeCss(withDraft(await settings())));
     const css = themeCss(await settings()), tag = `"${crypto.createHash('sha256').update(css).digest('hex').slice(0, 16)}"`;
     if (req.headers['if-none-match']?.replace(/^W\//, '') === tag) return res.writeHead(304, { ETag: tag }).end();
     return res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', ETag: tag, 'Cache-Control': 'no-cache' }).end(css);
   }
   if (at === 'GET /robots.txt') return res.writeHead(200, { 'Content-Type': 'text/plain' }).end('User-agent: *\nDisallow: /studio\nDisallow: /vip\n');
-  if (at === 'GET /vip') return vipPage(req, res, owner);
+  if (at === 'GET /vip') return vipPage(req, res, owner, '', prev);
   if (at === 'POST /vip') return vipSignIn(req, res);
   if (at === 'POST /vip/out') { // signing out frees this phone's place
     const { member, ended, waiting, phone } = await vipOf(req), v = member || ended || waiting;
@@ -679,6 +719,7 @@ async function route(req, res) {
     if (at === 'PUT /api/site') return saveSite(req, res);
     if (at === 'PUT /api/words') return saveWords(req, res);
     if (at === 'PUT /api/look') return saveLook(req, res);
+    if (at === 'PUT /api/draft') return saveDraft(req, res);
     if (url === '/api/plan') return plan(req, res, searchParams.get('day') || '');
     if (at === 'PUT /api/media') return addMedia(req, res, searchParams.has('video'), searchParams.has('vip'));
     const member = /^\/api\/vip(?:\/([\w-]{12})(?:\/(code|renew|phones))?)?$/.exec(url);
@@ -695,7 +736,7 @@ async function route(req, res) {
 http.createServer(async (req, res) => {
   for (const [k, v] of Object.entries({
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', Rating: 'RTA-5042-1996-1400-1577-RTA',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'",
   })) res.setHeader(k, v);
   res.gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   try { await route(req, res); }

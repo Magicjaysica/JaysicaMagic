@@ -329,6 +329,45 @@ $('#lsave').onclick = async () => {
   catch (e) { lsay(e.message); }
 };
 
+/* ---------- preview: her page with what's on screen now, before saving ---------- */
+// Sends everything on screen (nothing is saved), then shows the page as a visitor sees it.
+let pPage = '/', pSize = 390;
+const onScreen = () => {
+  const d = {};
+  if ($('#name').value) d.site = Object.fromEntries([...FIELDS.map(k => [k, $('#' + k).value]), ...TICKS.map(k => [k, $('#' + k).checked])]);
+  if (document.querySelector('#texts [name]')) d.words = { texts: Object.fromEntries([...document.querySelectorAll('#texts [name]')].map(b => [b.name, b.value])), hide: [...document.querySelectorAll('[name=part]')].filter(b => !b.checked).map(b => b.value) };
+  if (looks) d.look = { theme: $('[name=theme]:checked')?.value, accent: $('#ownColour').checked ? $('#accent').value : '', heading: $('#heading').value, body: $('#bodyFont').value, order: orderNow() };
+  return d;
+};
+const NOTE = 'This is how visitors see your page, with changes you haven’t saved yet. Only you can see this. Save to show it to everyone.';
+// The page is drawn at the real screen width, then shrunk to fit if the studio window is smaller.
+function fitPreview() {
+  const stage = $('.pstage'), screen = $('.pscreen'), f = $('#pframe');
+  const scale = Math.min(1, (stage.clientWidth - 8) / pSize), h = stage.clientHeight / scale;
+  f.style.width = pSize + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${scale})`;
+  screen.style.width = pSize * scale + 'px'; screen.style.height = h * scale + 'px';
+}
+async function showPreview(page = pPage) {
+  pPage = page;
+  document.querySelectorAll('[data-page]').forEach(b => b.setAttribute('aria-pressed', b.dataset.page === pPage));
+  if (!$('#preview').open) $('#preview').showModal();
+  fitPreview();
+  try {
+    const { problems } = await api('draft', { method: 'PUT', body: JSON.stringify(onScreen()), headers: { 'Content-Type': 'application/json' } });
+    $('#pnote').textContent = problems.length ? `Not in this preview yet, fix it first: ${problems.join(' ')}` : NOTE;
+  } catch (e) { $('#pnote').textContent = e.message; }
+  $('#pframe').src = pPage + '?t=' + Date.now();
+}
+document.querySelectorAll('.preview-open').forEach(b => b.onclick = () => showPreview(b.dataset.preview));
+document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => showPreview(b.dataset.page));
+document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => {
+  pSize = +b.dataset.size;
+  document.querySelectorAll('[data-size]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  fitPreview();
+});
+$('#pclose').onclick = () => $('#preview').close();
+addEventListener('resize', () => $('#preview').open && fitPreview());
+
 $('#out').onclick = async () => { try { await api('logout', { method: 'PUT' }); location.reload(); } catch (e) { say(e.message); } };
 addEventListener('beforeunload', e => { if (changed || adding || wordsChanged || lookChanged || planChanged) e.preventDefault(); });
 (async () => {

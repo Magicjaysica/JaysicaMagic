@@ -288,3 +288,19 @@ textarea{resize:vertical}::placeholder{color:color-mix(in srgb,var(--soft) 70%,t
 
 /* her own yellow bar: buttons press too */
 .draft a{transition:background .2s,transform .15s}.draft a:active{transform:scale(.95)}
+
+/* ---------- studio preview: her page, as visitors see it, before saving ---------- */
+#preview{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:12px;border:0;background:var(--deep);color:var(--cream);display:none;flex-direction:column;gap:8px}
+#preview[open]{display:flex;animation:fade .2s}
+#preview::backdrop{background:#000a}
+.pbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.pgroup{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--plum)}
+.pgroup button{font:inherit;font-weight:600;font-size:.92rem;border:0;border-radius:999px;padding:8px 14px;min-height:40px;background:none;color:var(--cream);cursor:pointer}
+.pgroup button[aria-pressed=true]{background:var(--cream);color:var(--deep)}
+.pbar #pclose{min-height:40px;padding:8px 18px}
+#pnote{margin:0;text-align:center;font-size:.9rem;color:var(--soft)}
+.pstage{flex:1;min-height:0;display:flex;justify-content:center;overflow:hidden}
+.pscreen{position:relative;overflow:hidden;border-radius:18px;box-shadow:0 0 0 2px var(--line),0 20px 60px -20px #000;transition:width .3s}
+#pframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:var(--night)}
+.studio nav .preview-open{background:var(--fire);color:var(--on-fire);box-shadow:none}
+@media(max-width:560px){.pgroup button{padding:8px 10px;font-size:.85rem}#preview{padding:8px}}

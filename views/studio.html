@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 </head>
 <body class="studio">
-<header><h1>Your studio</h1><nav aria-label="Studio"><a href="#plan">My day</a><a href="/inbox" id="inbox">Messages</a><a href="/" target="_blank">My page</a><a href="/gallery" target="_blank">Gallery</a><a href="/vip" target="_blank">VIP</a><a href="#vip">VIP people</a><a href="#words">Words</a><a href="#look">Look</a><button type="button" id="out">Sign out</button></nav></header>
+<header><h1>Your studio</h1><nav aria-label="Studio"><a href="#plan">My day</a><a href="/inbox" id="inbox">Messages</a><a href="/" target="_blank">My page</a><a href="/gallery" target="_blank">Gallery</a><a href="/vip" target="_blank">VIP</a><a href="#vip">VIP people</a><a href="#words">Words</a><a href="#look">Look</a><button type="button" class="preview-open" data-preview="/">Preview</button><button type="button" id="out">Sign out</button></nav></header>
 <main>
   <section><h2>Last 30 days</h2><dl id="stats"></dl></section>
   <section id="plan">
@@ -79,11 +79,11 @@
       <label class="tick"><input type="checkbox" id="chat"><span>Let visitors chat with me on this site.</span></label>
       <label class="tick"><input type="checkbox" id="published"><span>Show my page to visitors. Untick to hide it at any time.</span></label>
     </section>
-    <div class="save"><button class="btn" type="submit">Save changes</button><p id="msg" role="status"></p></div>
+    <div class="save"><button class="btn" type="submit">Save changes</button><button class="btn quiet preview-open" type="button" data-preview="/">Preview first</button><p id="msg" role="status"></p></div>
   </form>
   <section id="look">
     <h2>Look of your page</h2>
-    <p>Pick colours, fonts and the order of the parts of your main page. Save, then open your page to see it.</p>
+    <p>Pick colours, fonts and the order of the parts of your main page. Tap <b>Preview first</b> to see it before anyone else does.</p>
     <h3>Colours</h3>
     <div id="themes" role="radiogroup" aria-label="Colour theme"></div>
     <label class="tick"><input type="checkbox" id="ownColour"><span>Use my own button colour</span></label>
@@ -95,7 +95,7 @@
     <h3>Order of your main page</h3>
     <p class="hint">Your photo and headline always come first.</p>
     <ol id="order"></ol>
-    <div class="save"><button class="btn" type="button" id="lsave">Save look</button><p id="lsay" role="status"></p></div>
+    <div class="save"><button class="btn" type="button" id="lsave">Save look</button><button class="btn quiet preview-open" type="button" data-preview="/">Preview first</button><p id="lsay" role="status"></p></div>
   </section>
   <section id="words">
     <h2>Words on your page</h2>
@@ -103,9 +103,18 @@
     <h3>Show on my main page</h3>
     <div id="parts"></div>
     <div id="texts"></div>
-    <div class="save"><button class="btn" type="button" id="wsave">Save words</button><p id="wsay" role="status"></p></div>
+    <div class="save"><button class="btn" type="button" id="wsave">Save words</button><button class="btn quiet preview-open" type="button" data-preview="/">Preview first</button><p id="wsay" role="status"></p></div>
   </section>
 </main>
+<dialog id="preview" aria-label="Preview of your page">
+  <div class="pbar">
+    <div class="pgroup" role="group" aria-label="Page"><button type="button" data-page="/" aria-pressed="true">Main page</button><button type="button" data-page="/gallery" aria-pressed="false">Gallery</button><button type="button" data-page="/vip" aria-pressed="false">VIP</button></div>
+    <div class="pgroup" role="group" aria-label="Screen"><button type="button" data-size="390" aria-pressed="true">Phone</button><button type="button" data-size="820" aria-pressed="false">Tablet</button><button type="button" data-size="1280" aria-pressed="false">Computer</button></div>
+    <button type="button" class="btn quiet" id="pclose">Close</button>
+  </div>
+  <p id="pnote" role="status">This is how visitors see your page, with changes you haven’t saved yet. Only you can see this. Save to show it to everyone.</p>
+  <div class="pstage"><div class="pscreen"><iframe id="pframe" title="Your page, as visitors see it"></iframe></div></div>
+</dialog>
 <script src="/studio.js"></script>
 </body>
 </html>

@@ -31,6 +31,10 @@ Everything visitors read can be changed in the studio under **Words on your page
 Empty a box (or tap "Use the original") to go back to the original. Ticks above the words show or hide parts of the main page.
 The originals are in `TEXTS` near the top of `server.js`. Only the words she changed are saved.
 
+## Preview
+**Preview** in the studio menu (and **Preview first** next to each Save button) shows her page exactly as visitors see it: no owner bar, VIP locked. It includes changes she hasn't saved yet, so she can try things privately. She can switch between Phone, Tablet and Computer, and between the main page, Gallery and VIP.
+Nothing is saved and visitors never see it. If something on the main form has a mistake (like a half-typed Telegram name), the preview says so and shows that form as it was last saved.
+
 ## My day
 In the studio under **My day**: times for each day, marked Free for calls, Booked or Personal, each with a private note.
 Free times for today and tomorrow show on the main page in her time zone (taken from her phone when she saves). Booked, personal and notes never show. Days older than 2 months are deleted.
