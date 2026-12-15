@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{head}}
+<title>Studio</title>
+<meta name="robots" content="noindex">
+</head>
+<body class="studio">
+<header><h1>Your studio</h1><nav><a href="/inbox" id="inbox">Messages</a><a href="/" target="_blank">See my page</a><a href="/gallery" target="_blank">Gallery</a><a href="/vip" target="_blank">VIP</a><button type="button" id="out">Sign out</button></nav></header>
+<main>
+  <section><h2>Last 30 days</h2><dl id="stats"></dl></section>
+  <section id="photos">
+    <h2>Photos and videos</h2>
+    <p>Tap the plus to add some, then write a description under each. Videos can be up to 50 MB. Location details are removed before anything is sent.</p>
+    <fieldset class="where">
+      <legend>New photos and videos go to</legend>
+      <label class="tick"><input type="radio" name="where" value="free" checked><span><b>Free</b>, on your page for everyone</span></label>
+      <label class="tick"><input type="radio" name="where" value="vip"><span><b>VIP</b>, only for people you give a VIP link to</span></label>
+    </fieldset>
+    <p id="pmsg" role="status"></p>
+    <div id="media"></div>
+    <input type="file" id="files" accept="image/*,video/mp4,video/quicktime" multiple hidden>
+  </section>
+  <section id="vip">
+    <h2>VIP people</h2>
+    <p>When someone pays, add them here and send them their password. They type it at <b>/vip</b>. Their days start the first time they sign in, and when the days are over VIP closes until you renew it.</p>
+    <div class="vipnew">
+      <label for="vname">Who is it for? <small>(only you see this)</small></label><input id="vname" maxlength="60" placeholder="e.g. Sam on Telegram" autocomplete="off">
+      <label for="vdays">What they paid for</label><select id="vdays"><option value="7">7 days</option><option value="30">30 days</option></select>
+      <label for="vcode">Password <small>(leave empty and one is made for you)</small></label><input id="vcode" maxlength="40" autocomplete="off" autocapitalize="characters">
+      <button type="button" class="btn" id="vmake">Add VIP</button>
+    </div>
+    <p id="vsay" role="status"></p>
+    <ul id="members"></ul>
+  </section>
+  <section id="alerts">
+    <h2>Phone alerts</h2>
+    <div id="a-off" hidden>
+      <p>Get a Telegram message when someone writes to you on this site. You make a small private bot once, which takes about two minutes.</p>
+      <ol><li>Open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> in Telegram and send <b>/newbot</b>.</li><li>Give it any name, then a username that ends in “bot”.</li><li>BotFather sends you a token. Paste it here and keep it secret.</li></ol>
+      <label for="token">Bot token</label><input type="password" id="token" autocomplete="off"><button type="button" class="btn quiet" id="a-connect">Connect</button>
+    </div>
+    <div id="a-waiting" hidden><p>Almost done. Open your bot, tap <b>Start</b> in Telegram, then come back.</p><div class="ways"><a class="btn" id="a-link" target="_blank" rel="noopener">Open my bot</a><button type="button" class="btn quiet" id="a-finish">I tapped Start</button><button type="button" class="btn quiet" data-alerts-off>Cancel</button></div></div>
+    <div id="a-on" hidden><p>Alerts are on, from <b id="a-bot"></b>. You get one when someone writes, then no more from that person until you reply.</p><div class="ways"><button type="button" class="btn quiet" id="a-test">Send a test</button><button type="button" class="btn quiet" data-alerts-off>Turn off</button></div></div>
+    <p id="a-say" role="status"></p>
+  </section>
+  <form id="form">
+    <section>
+      <h2>Right now</h2>
+      <label for="status">I’m</label>
+      <select id="status"><option value="available">Available now</option><option value="busy">On a call</option><option value="away">Away</option></select>
+    </section>
+    <section>
+      <h2>Your words</h2>
+      <label for="name">Name</label><input id="name" maxlength="40" required>
+      <label for="headline">Headline</label><input id="headline" maxlength="90">
+      <label for="about">About your calls</label><textarea id="about" rows="4" maxlength="600"></textarea>
+      <label for="price">Prices <small>(leave empty to give them in messages)</small></label><textarea id="price" rows="3" maxlength="600" placeholder="10 minutes: …"></textarea>
+      <label for="rules">Rules <small>(one on each line)</small></label><textarea id="rules" rows="4" maxlength="800"></textarea>
+    </section>
+    <section>
+      <h2>Where people message you</h2>
+      <label for="telegram">Telegram username</label><input id="telegram" autocapitalize="none" required>
+      <label for="discord">Discord username</label><input id="discord" autocapitalize="none">
+      <label for="discordLink">Discord link <small>(optional: an invite link or your user ID, so people land straight on you)</small></label><input id="discordLink" autocapitalize="none" placeholder="https://discord.gg/…">
+    </section>
+    <section>
+      <h2>Open or hide your page</h2>
+      <label class="tick"><input type="checkbox" id="confirmed"><span>I am 18 or older, this page is about me, and I own every photo I add.</span></label>
+      <label class="tick"><input type="checkbox" id="chat"><span>Let visitors chat with me on this site.</span></label>
+      <label class="tick"><input type="checkbox" id="published"><span>Show my page to visitors. Untick to hide it at any time.</span></label>
+    </section>
+    <div class="save"><button class="btn" type="submit">Save changes</button><p id="msg" role="status"></p></div>
+  </form>
+</main>
+<script src="/studio.js"></script>
+</body>
+</html>

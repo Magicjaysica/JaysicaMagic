@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{head}}
+<title>{{name}} · private video calls</title>
+</head>
+<body>
+{{note}}
+<main>
+  <section class="hero">
+    <div class="phone">
+      <div class="call" id="call">
+        {{slides}}
+        <p class="status {{status}}">{{statusText}}</p>
+        {{pause}}
+        <div class="you" aria-hidden="true"><svg viewBox="0 0 60 80"><circle cx="30" cy="30" r="13"/><path d="M6 80c0-19 10-29 24-29s24 10 24 29z"/></svg><span>You</span></div>
+        <div class="who"><p>{{name}}</p>{{mainCaption}}</div>
+      </div>
+    </div>
+    <div class="say">
+      <h1>{{headline}}</h1>
+      <p class="about">{{about}}</p>
+      <p class="dm">DM me for more details</p>
+      {{ways}}
+    </div>
+  </section>
+  {{peek}}
+  {{vip}}
+  <section class="steps">
+    <h2>How a call works</h2>
+    <ol>
+      <li><b>Say hi</b>Message me on Telegram or add me on Discord.</li>
+      <li><b>Agree the price and time</b>I tell you my price before anything starts.</li>
+      <li><b>Pick up</b>I call you at the time we chose. Just you and me.</li>
+    </ol>
+  </section>
+  {{price}}
+  <section class="rules"><h2>My rules</h2><ul>{{rules}}</ul></section>
+  <section class="contact"><h2>DM me for more details</h2>{{ways}}</section>
+</main>
+<footer><p>Adults 18 and over only. On Telegram, only trust messages from <b>@{{telegram}}</b>.</p></footer>
+<a class="btn bar" href="/go/telegram" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11.5l5.5 2L11 20l3-4 4.5 3.3zM8.500 13.500 21 4"/></svg>Message me</a>
+{{viewer}}<script type="module" src="/home.js"></script>
+</body>
+</html>

@@ -18,9 +18,12 @@ Pages, styles and scripts are read once at the start, so restart the server afte
 
 ## VIP
 In the studio, choose **Free** or **VIP** above the plus before adding photos and videos. Each one also has a button to switch later.
-Free ones are on the page and in the gallery. VIP ones are only at `/vip`. Everyone else sees them blurred, with an "Ask me for VIP" button that opens Telegram.
-To let someone in, go to **VIP people** in the studio, type who it's for, make a link, and send it to them. Opening it once lets that phone or browser in.
-Remove them to close it, straight away. You can see when each link was last used.
+Free ones are on the page and in the gallery. VIP ones are only at `/vip`, and are blurred until someone types a VIP password.
+
+When someone pays, add them under **VIP people**: their name, 7 or 30 days, and a password (or leave it empty and one is made).
+Tap **Copy message** and send it to them. Their days start the first time they sign in, and they stay signed in until the days are over.
+Then VIP closes and they must pay again. **Renew** adds days (if still running) or starts new days at their next sign-in, with the same password.
+**New password** or **Remove** signs them out at once. Passwords ignore capitals, spaces and dashes.
 
 ## Phone alerts
 In the studio, follow the steps under Phone alerts. The bot token is kept in your database. Alerts say who wrote, never what they wrote.
@@ -36,7 +39,7 @@ In the studio, follow the steps under Phone alerts. The bot token is kept in you
 | `views/inbox.html`, `public/inbox.js` | Your inbox at `/inbox`: reply, block, delete |
 | `public/talk.js` | What both sides of the chat share |
 | `views/gallery.html`, `public/gallery.js` | The gallery at `/gallery` |
-| `views/vip.html` | The VIP page at `/vip`. VIP links and access are in `server.js` under "VIP" |
+| `views/vip.html` | The VIP page at `/vip`. Passwords, days and access are in `server.js` under "VIP" |
 | `public/viewer.js` | Opening photos and videos large |
 | `public/home.js` | The photos in the call, copying the Discord name |
 

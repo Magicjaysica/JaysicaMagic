@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{head}}
+<title>Studio</title>
+<meta name="robots" content="noindex">
+</head>
+<body class="solo">
+<main class="card">
+  <h1>Your studio</h1>
+  <form method="post" action="/login">
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+    <p class="err" role="alert">{{error}}</p>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+</main>
+</body>
+</html>

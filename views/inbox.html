@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{head}}
+<title>Messages</title>
+<meta name="robots" content="noindex">
+</head>
+<body class="chat inbox">
+<header><a href="/studio">Studio</a><h1>Messages</h1></header>
+<main>
+  <nav aria-label="Chats"><p id="none" hidden>No messages yet. New chats from your page show up here.</p><div id="chats"></div></nav>
+  <section id="talk" hidden>
+    <div class="top"><button type="button" id="back">Back</button><h2 id="with"></h2><button type="button" id="block">Block</button><button type="button" id="delete">Delete</button></div>
+    <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
+    <form id="send"><div class="write"><textarea id="text" rows="2" maxlength="1000" aria-label="Your reply" placeholder="Write a reply…"></textarea><button class="btn" type="submit">Send</button></div></form>
+  </section>
+  <p id="say" role="status"></p>
+</main>
+<script type="module" src="/inbox.js"></script>
+</body>
+</html>

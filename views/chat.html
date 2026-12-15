@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{head}}
+<title>Chat with {{name}}</title>
+<meta name="robots" content="noindex">
+</head>
+<body class="chat">
+<header><a href="/">Back</a><h1>{{name}}</h1><p class="status {{status}}">{{statusText}}</p></header>
+<main>
+  <div id="messages" role="log" aria-label="Messages" tabindex="0"><div id="empty"><h2>Say hi</h2><p>{{name}} replies here, so come back to this page in this same browser. Chats are deleted after 30 quiet days.</p></div></div>
+  <form id="send">
+    <div id="who" hidden><label for="name">What should I call you?</label><input id="name" maxlength="40" autocomplete="off" placeholder="A nickname is fine"></div>
+    <div class="write"><textarea id="text" rows="2" maxlength="1000" aria-label="Your message" placeholder="Write a message…"></textarea><button class="btn" type="submit">Send</button></div>
+  </form>
+  <p id="say" role="status"></p>
+</main>
+<script type="module" src="/chat.js"></script>
+</body>
+</html>

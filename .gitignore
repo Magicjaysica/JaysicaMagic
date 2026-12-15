@@ -1,0 +1,8 @@
+node_modules/
+# passwords, never commit
+.env
+# private photos: the owner uploads her own from /studio
+assets/
+*.jpeg
+*.jpg
+*.png
