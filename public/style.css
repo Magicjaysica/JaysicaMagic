@@ -61,7 +61,8 @@ body:has(.hero){background:radial-gradient(900px 700px at 12% 260px,var(--glow1)
 .tiles button{position:relative;display:block;flex:1;width:100%;padding:0;border:0;border-radius:20px;overflow:hidden;background:var(--plum)}
 .tiles img{display:block;width:100%;height:100%;aspect-ratio:4/5;object-fit:cover;transition:transform .5s}.tiles button:hover img{transform:scale(1.04)}
 .tiles figcaption{padding:9px 4px 0;color:var(--soft);font-size:16px;white-space:pre-line;overflow-wrap:anywhere}
-.five{grid-template-columns:2fr 1fr 1fr}.five figure:first-child{grid-row:span 2}.five figure:first-child button{min-height:100%}.five figure:first-child img{position:absolute;inset:0}
+.lead1:not(.picked) figure:first-child{grid-column:span 2;grid-row:span 2}.lead1:not(.picked) figure:first-child img{position:absolute;inset:0}
+.peek .tiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 /* the bar at the top */
 .strip{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px var(--gut);padding-top:max(10px,env(safe-area-inset-top));background:var(--bar);box-shadow:0 1px 0 var(--line)}
 .strip .home{flex:1;font:var(--display-weight) 26px/44px var(--display);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -198,7 +199,7 @@ textarea{resize:vertical}::placeholder{color:color-mix(in srgb,var(--soft) 70%,t
 
   .hero{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:20px}
   .call{aspect-ratio:1/1.08}
-  .tiles,.five{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.five figure:first-child{grid-column:1/-1;grid-row:auto}.five figure:first-child button{aspect-ratio:1;min-height:0}
+  .tiles,.peek .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lead1:not(.picked) figure:first-child{grid-column:1/-1;grid-row:auto}.lead1:not(.picked) figure:first-child button{aspect-ratio:1}
   #prev,#next{top:auto;bottom:18px}#prev{left:18px}#next{right:18px}.under{padding:8px 76px 20px;min-height:88px}
   .ways .btn{width:100%}
   .strip{gap:8px 10px;padding-left:14px;padding-right:14px}.strip .home{font-size:22px}

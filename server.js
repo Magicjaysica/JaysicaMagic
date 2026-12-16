@@ -46,7 +46,6 @@ const TEXTS = {
     freeZone: ['Time zone note', 'Times are {zone} time.'],
     chatHere: ['Chat button', 'Chat with me here'],
     galleryTitle: ['Gallery preview heading', 'My gallery'],
-    seeAll: ['Gallery preview button', 'See all {count}'],
     pricesTitle: ['Prices heading', 'Prices'],
     stepsTitle: ['Steps heading', 'How a call works'],
     step1: ['Step 1', 'Say hi'], step1Text: ['Step 1 text', 'Message me on Telegram or add me on Discord.'],
@@ -272,9 +271,9 @@ const locked = x => `<figure data-kind="${x.video ? 'video' : 'photo'}" data-vip
 const vipWord = list => { const v = list.filter(x => x.video).length, p = list.length - v; return [p && `${p} photo${p > 1 ? 's' : ''}`, v && `${v} video${v > 1 ? 's' : ''}`].filter(Boolean).join(' and '); };
 const askVip = (s, look = 'btn') => `<a class="${look}" href="/go/telegram" target="_blank" rel="noopener">${w(s, 'vipAsk')}</a>`;
 // On the main page: real pictures for VIP members, blurred ones for everyone else.
-const vipTeaser = (s, list, member) => list.length ? `<section class="vipzone"><div class="row"><h2>${w(s, 'vipTitle')}</h2>${member ? `<a class="btn" href="/vip">${w(s, 'seeAll', { count: list.length })}</a>` : ''}</div>
+const vipTeaser = (s, list, member) => list.length ? `<section class="vipzone"><div class="row"><h2>${w(s, 'vipTitle')}</h2></div>
   <p class="lead">${w(s, member ? 'vipTeaserIn' : 'vipTeaser', { count: vipWord(list) })}</p>
-  <div class="tiles">${list.slice(0, 4).map(x => member ? tile(x, esc(s.name)) : locked(x)).join('')}</div>
+  <div class="tiles">${list.map(x => member ? tile(x, esc(s.name)) : locked(x)).join('')}</div>
   ${member ? '' : `<div class="ways">${askVip(s)}<a class="btn quiet" href="/vip">${w(s, 'vipHave')}</a></div>`}</section>` : '';
 const daysLeft = v => { const n = Math.ceil(left(v) / DAY); return n > 1 ? `${n} more days` : 'less than a day more'; };
 async function vipPage(req, res, owner, error = '', prev = false) {
@@ -315,7 +314,7 @@ async function home(req, res, owner, prev) {
   if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name }, s));
   if (prev) owner = false;
   if (!owner && !prev && cookieOf(req, 'seen') !== today()) { res.setHeader('Set-Cookie', cookie(req, 'seen', today(), 1)); count('visitors'); }
-  const shots = list.filter(x => !x.video).slice(0, 5), main = shots[0], peek = list.slice(0, 5);
+  const shots = list.filter(x => !x.video).slice(0, 5), main = shots[0], peek = [...list.filter(x => x.video), ...list.filter(x => !x.video)];
   html(res, 200, view('home', {
     name, headline: esc(s.headline), about: esc(s.about), status: s.status, statusText: w(s, s.status), telegram: esc(s.telegram), note: owner ? ownerNote(s) : '',
     ways: view('ways', { telegram: esc(s.telegram), discord: esc(s.discord), off: s.discord ? '' : 'hidden', chatOff: s.chat ? '' : 'hidden' }, s),
@@ -324,14 +323,20 @@ async function home(req, res, owner, prev) {
     mainCaption: main?.caption ? `<p class="cap">${esc(main.caption)}</p>` : '',
     price: s.price && shows(s, 'price') ? `<section class="price"><h2>${w(s, 'pricesTitle')}</h2><p>${esc(s.price)}</p></section>` : '',
     stepsOff: shows(s, 'steps') ? '' : 'hidden', rulesOff: shows(s, 'rules') && s.rules.trim() ? '' : 'hidden',
-    peek: peek.length && shows(s, 'peek') ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2><a class="btn quiet" href="/gallery">${w(s, 'seeAll', { count: list.length })}</a></div><div class="tiles ${peek.length === 5 ? 'five' : ''}">${peek.map(x => tile(x, name)).join('')}</div></section>` : '',
+    peek: peek.length && shows(s, 'peek') ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2>${chips(peek)}</div><div class="tiles${peek.length >= 5 ? ' lead1' : ''}">${peek.map(x => tile(x, name)).join('')}</div></section>` : '',
     free: shows(s, 'free') ? await freeTimes(s) : '',
     vip: shows(s, 'vip') ? vipTeaser(s, vipOnly(all), owner || (!prev && await isVip(req))) : '', top: topBar(s, all, 'home'),
     rules: s.rules.split('\n').filter(x => x.trim()).map(x => `<li>${esc(x.trim())}</li>`).join(''),
   }, s), prev);
 }
+// Buttons that show only photos, only videos (or only VIP). Left out when there is nothing to choose between.
+const chips = list => {
+  const n = list.filter(x => x.video).length, v = list.filter(x => x.vip).length;
+  const all = [['', 'All', list.length], ['video', 'Videos', n], ['photo', 'Photos', list.length - n], ['vip', 'VIP', v]].filter(([k, , c]) => !k || (c && c < list.length));
+  return all.length > 1 ? `<div class="filters" role="group" aria-label="Show">${all.map(([k, t, c], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t} ${c}</button>`).join('')}</div>` : '';
+};
 async function gallery(req, res, owner, prev) {
-  const [s0, all] = await Promise.all([settings(), mediaList()]), s = prev ? withDraft(s0) : s0, name = esc(s.name), list = free(all), n = all.filter(x => x.video).length;
+  const [s0, all] = await Promise.all([settings(), mediaList()]), s = prev ? withDraft(s0) : s0, name = esc(s.name);
   if (!owner && (!s.published || cookieOf(req, 'adult') !== '1')) return go(res, '/');
   // The VIP part of the gallery: the real thing for people who paid, blurred pictures with their descriptions for everyone else.
   if (prev) owner = false;
@@ -339,7 +344,7 @@ async function gallery(req, res, owner, prev) {
   html(res, 200, view('gallery', {
     name, note: owner ? ownerNote(s) : '', tiles: all.map(x => x.vip && !member ? locked(x) : tile(x, name)).join(''), top: topBar(s, all, 'gallery'),
     add: owner ? '<a class="add" href="/studio#photos"><span>+</span>Add photos or videos</a>' : '',
-    filters: (n && n < all.length) || only.length ? `<div class="filters" role="group" aria-label="Show">${[['', 'All', all.length], ['photo', 'Photos', all.length - n], ['video', 'Videos', n], ['vip', 'VIP', only.length]].filter(([k, , c]) => !k || (c && c < all.length)).map(([k, t, c], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t} ${c}</button>`).join('')}</div>` : '',
+    filters: chips(all),
     empty: all.length || owner ? '' : `<p class="none">${w(s, 'galleryEmpty')}</p>`,
   }, s), prev);
 }

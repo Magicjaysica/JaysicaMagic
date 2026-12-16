@@ -1,4 +1,4 @@
-import '/viewer.js';
+import '/gallery.js';
 const $ = s => document.querySelector(s);
 // Discord can't open a chat from a username alone, so the name is copied while Discord opens.
 document.querySelectorAll('[data-discord]').forEach(a => a.addEventListener('click', () => {
