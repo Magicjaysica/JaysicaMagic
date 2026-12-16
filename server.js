@@ -168,7 +168,7 @@ function remember(key, load) {
   return value;
 }
 const settings = () => remember('site', async () => ({ ...START, ...await site.findOne({ _id: 'site' }, { projection: { _id: 0 } }) }));
-const mediaList = () => remember('media', () => photos.find({ pending: { $ne: true } }, { projection: { video: 1, caption: 1, vip: 1, framed: 1 } }).sort({ order: 1 }).map(p => ({ id: String(p._id), video: !!p.video, caption: p.caption || '', vip: !!p.vip, frames: !!p.framed })).toArray());
+const mediaList = () => remember('media', () => photos.find({ pending: { $ne: true } }, { projection: { video: 1, caption: 1, vip: 1, framed: 1, secs: 1 } }).sort({ order: 1 }).map(p => ({ id: String(p._id), video: !!p.video, caption: p.caption || '', vip: !!p.vip, frames: !!p.framed, secs: p.secs || 0 })).toArray());
 const free = list => list.filter(x => !x.vip), vipOnly = list => list.filter(x => x.vip);
 const today = () => new Date().toISOString().slice(0, 10);
 const count = what => days.updateOne({ _id: today() }, { $inc: { [what]: 1 } }, { upsert: true }).catch(e => console.error('Counting failed:', e.message));
@@ -264,10 +264,13 @@ async function vipSignIn(req, res) {
   kept.delete('vips'); v = (await memberMap()).get(v._id);
   go(res, '/vip', cookie(req, 'vip', ticket(v, phone), left(v) / DAY));
 }
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const extras = x => `${x.frames ? `<span class="frames" data-frames="/photo/${x.id}?frames"></span>` : ''}${x.video ? `<span class="play"></span><span class="len">${x.secs ? clock(x.secs) : ''}</span>` : ''}`;
+const videosFirst = list => [...list.filter(x => x.video), ...list.filter(x => !x.video)];
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></svg>';
 const badge = `<span class="badge">${lock}VIP</span>`;
 // For people without VIP: the picture and description as usual, marked VIP. Tapping it asks them to join VIP.
-const locked = x => `<figure data-kind="${x.video ? 'video' : 'photo'}" data-vip><button type="button" data-join aria-label="VIP ${x.video ? 'video' : 'photo'}, join VIP to ${x.video ? 'watch' : 'see'} it${x.caption ? ': ' + esc(x.caption) : ''}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${x.frames ? `<span class="frames" data-frames="/photo/${x.id}?frames"></span>` : ''}${x.video ? '<span class="play"></span>' : ''}${badge}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
+const locked = x => `<figure data-kind="${x.video ? 'video' : 'photo'}" data-vip><button type="button" data-join aria-label="VIP ${x.video ? 'video' : 'photo'}, join VIP to ${x.video ? 'watch' : 'see'} it${x.caption ? ': ' + esc(x.caption) : ''}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${extras(x)}${badge}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
 const vipWord = list => { const v = list.filter(x => x.video).length, p = list.length - v; return [p && `${p} photo${p > 1 ? 's' : ''}`, v && `${v} video${v > 1 ? 's' : ''}`].filter(Boolean).join(' and '); };
 const askVip = (s, look = 'btn') => `<a class="${look}" href="/go/telegram" target="_blank" rel="noopener">${w(s, 'vipAsk')}</a>`;
 // On the main page: real pictures for VIP members, blurred ones for everyone else.
@@ -290,16 +293,16 @@ async function vipPage(req, res, owner, error = '', prev = false) {
     <form class="vipin" method="post" action="/vip"><label for="password">${w(s, 'vipPassword')}</label><div class="write"><input id="password" name="password" autocomplete="current-password" autocapitalize="characters" required><button class="btn" type="submit">${w(s, 'vipOpen')}</button></div>
     <p class="err" role="alert">${problem}</p></form>
     <div class="ways">${askVip(s, 'btn quiet')}</div>
-    <div class="tiles">${only.map(locked).join('')}</div>` }, s), prev);
+    <div class="tiles">${videosFirst(only).map(locked).join('')}</div>` }, s), prev);
   html(res, 200, view('vip', { name, note: owner ? ownerNote(s) : '', title: w(s, 'vipTitle'), top: topBar(s, list, 'vip'),
     body: `${owner ? '<p class="lead">Only you and people with a VIP password that’s still running can see this page. <a href="/studio#vip">Manage VIP people</a></p>'
       : `<div class="row"><p class="lead">${w(s, 'vipWelcome', { days: daysLeft(member), phones: PHONES, name })}</p><form method="post" action="/vip/out"><button class="btn quiet" type="submit">Sign out</button></form></div>`}
     ${only.length ? '' : `<p class="none">${w(s, 'vipEmpty')}</p>`}
-    <div class="tiles" id="tiles">${owner ? '<a class="add" href="/studio#photos"><span>+</span>Add VIP photos or videos</a>' : ''}${only.map(x => tile(x, name)).join('')}</div>` }, s));
+    <div class="tiles" id="tiles">${owner ? '<a class="add" href="/studio#photos"><span>+</span>Add VIP photos or videos</a>' : ''}${videosFirst(only).map(x => tile(x, name)).join('')}</div>` }, s));
 }
 
 /* ---------- the public page ---------- */
-const tile = (x, name) => `<figure data-kind="${x.video ? 'video' : 'photo'}"${x.vip ? ' data-vip' : ''}><button type="button" data-src="/${x.video ? 'video' : 'photo'}/${x.id}" data-still="/photo/${x.id}"${x.video ? ' data-video' : ''} aria-label="${x.video ? 'Play video' : 'Open photo'}${x.caption ? ': ' + esc(x.caption) : ` of ${name}`}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${x.frames ? `<span class="frames" data-frames="/photo/${x.id}?frames"></span>` : ''}${x.video ? '<span class="play"></span>' : ''}${x.vip ? badge : ''}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
+const tile = (x, name) => `<figure data-kind="${x.video ? 'video' : 'photo'}"${x.vip ? ' data-vip' : ''}><button type="button" data-src="/${x.video ? 'video' : 'photo'}/${x.id}" data-still="/photo/${x.id}"${x.video ? ' data-video' : ''} aria-label="${x.video ? 'Play video' : 'Open photo'}${x.caption ? ': ' + esc(x.caption) : ` of ${name}`}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${extras(x)}${x.vip ? badge : ''}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
 const ownerNote = s => `<p class="draft"><span>${s.published ? 'Your page is open.' : 'Only you can see this page.'}</span> <a href="/studio#photos">+ Add photos or videos</a><a href="/studio#vip">VIP people</a><a href="/inbox">Messages</a><a href="/studio">Studio</a></p>`;
 // The bar at the top of the page, gallery and VIP: back, the pages, and a way to message her.
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -342,7 +345,7 @@ async function gallery(req, res, owner, prev) {
   if (prev) owner = false;
   const only = vipOnly(all), member = owner || (!prev && await isVip(req));
   html(res, 200, view('gallery', {
-    name, note: owner ? ownerNote(s) : '', tiles: all.map(x => x.vip && !member ? locked(x) : tile(x, name)).join(''), top: topBar(s, all, 'gallery'),
+    name, note: owner ? ownerNote(s) : '', tiles: videosFirst(all).map(x => x.vip && !member ? locked(x) : tile(x, name)).join(''), lead: all.length >= 5 && all.some(x => x.video) ? ' lead1' : '', top: topBar(s, all, 'gallery'),
     add: owner ? '<a class="add" href="/studio#photos"><span>+</span>Add photos or videos</a>' : '',
     filters: chips(all),
     empty: all.length || owner ? '' : `<p class="none">${w(s, 'galleryEmpty')}</p>`,
@@ -495,7 +498,9 @@ async function changeMedia(req, res, _id, part) {
     // A strip of 6 small pictures from across a video. Tiles flip through them, so people see what's in it.
     const data = await body(req, 900000);
     if (data.length < 3 || data.readUIntBE(0, 3) !== 0xffd8ff) throw new Oops(400, 'That isn’t a picture.');
-    await photos.updateOne({ _id, video: true }, { $set: { frames: data, framed: true } });
+    // ?s= is how long the video is, for the little clock on its tile
+    const secs = Math.round(Number(new URL(req.url, 'http://x').searchParams.get('s')));
+    await photos.updateOne({ _id, video: true }, { $set: { frames: data, framed: true, ...(secs > 0 && secs < 36000 && { secs }) } });
   }
   else if (part === 'small') {
     const data = await body(req, 500000);

@@ -20,14 +20,18 @@
   <section id="photos">
     <h2>Photos and videos</h2>
     <p>Tap the plus to add some, then write a description under each. Videos can be up to 50 MB. Location details are removed before anything is sent.</p>
-    <fieldset class="where">
-      <legend>New photos and videos go to</legend>
-      <label class="tick"><input type="radio" name="where" value="free" checked><span><b>Free</b>, on your page for everyone</span></label>
-      <label class="tick"><input type="radio" name="where" value="vip"><span><b>VIP</b>, only for people with a VIP password</span></label>
-    </fieldset>
     <button type="button" class="btn quiet" id="allframes" hidden></button>
     <p id="pmsg" role="status"></p>
-    <div id="media"></div>
+    <div class="part free">
+      <h3>Free <span id="nfree"></span></h3>
+      <p>On your page for everyone.</p>
+      <div class="media" id="media-free"></div>
+    </div>
+    <div class="part vip">
+      <h3>VIP <span id="nvip"></span></h3>
+      <p>Only for people with a VIP password. Others see a small blurred preview.</p>
+      <div class="media" id="media-vip"></div>
+    </div>
     <input type="file" id="files" accept="image/*,video/mp4,video/quicktime" multiple hidden>
   </section>
   <section id="vip">

@@ -16,8 +16,8 @@ function fill(site) {
 }
 function drawMedia(list, focus) {
   const main = list.find(x => !x.video && !x.vip);
-  const plus = el('button', { type: 'button', id: 'plus', onclick: () => $('#files').click() }, el('span', { textContent: '+' }), 'Add photos or videos');
-  $('#media').replaceChildren(plus, ...list.map(x => {
+  const plus = vip => el('button', { type: 'button', className: 'plus', disabled: adding, onclick: () => { target = vip; $('#files').click(); } }, el('span', { textContent: '+' }), vip ? 'Add to VIP' : 'Add free photos or videos');
+  const card = x => {
     const send = async (path, options, done = '') => { try { drawMedia((await api(`media/${x.id}${path}`, options)).media); sayPhoto(done); } catch (e) { sayPhoto(e.message); } };
     const what = x.video ? 'video' : 'photo';
     const still = el('div', { className: 'still' }, el('img', { src: `/photo/${x.id}?small`, alt: '', loading: 'lazy' }), x.video ? el('span', { className: 'play' }) : '', el('span', { className: x.vip ? 'tag vip' : 'tag', textContent: x.vip ? 'VIP' : 'Free' }));
@@ -27,26 +27,30 @@ function drawMedia(list, focus) {
     text.onchange = async () => { sayPhoto('Saving…'); try { await api(`media/${x.id}/caption`, { method: 'PUT', body: text.value }); x.caption = text.value; sayPhoto('Description saved'); } catch (e) { sayPhoto(e.message); } };
     return el('figure', {}, still, text,
       x === main ? el('b', { textContent: 'Main photo' }) : el('button', { type: 'button', textContent: x.video || x.vip ? 'Move to front' : 'Make main photo', onclick: () => send('/first', { method: 'PUT' }) }),
-      x.video && !x.frames ? el('button', { type: 'button', textContent: 'Make moving preview', onclick: async e => {
-        e.target.disabled = true; sayPhoto('Making the moving preview… keep this page open.');
-        try { await send('/frames', { method: 'PUT', body: await readFrames(`/video/${x.id}`) }, 'Moving preview made.'); } catch (err) { sayPhoto(err.message); e.target.disabled = false; }
+      x.video && !x.frames ? el('button', { type: 'button', textContent: 'Make trailer', onclick: async e => {
+        e.target.disabled = true; sayPhoto('Making the trailer… keep this page open.');
+        try { await (async () => { const f = await readFrames(`/video/${x.id}`); return send(`/frames?s=${f.secs}`, { method: 'PUT', body: f }, 'Trailer made.'); })(); } catch (err) { sayPhoto(err.message); e.target.disabled = false; }
       } }) : '',
       x.vip ? el('button', { type: 'button', textContent: 'Make free', onclick: () => send('/free', { method: 'PUT' }, 'Now free for everyone') }) : el('button', { type: 'button', className: 'govip', textContent: 'Move to VIP', onclick: toVip }),
       el('button', { type: 'button', textContent: 'Delete', onclick: () => confirm(`Delete this ${what} for good?`) && send('', { method: 'DELETE' }, 'Deleted') }));
-  }));
+  };
+  const free = list.filter(x => !x.vip), vip = list.filter(x => x.vip);
+  $('#media-free').replaceChildren(plus(false), ...free.map(card));
+  $('#media-vip').replaceChildren(plus(true), ...vip.map(card));
+  $('#nfree').textContent = `(${free.length})`; $('#nvip').textContent = `(${vip.length})`;
   if (focus) document.getElementById('c-' + focus)?.focus();
   // Videos added before moving previews existed: one button makes all of theirs.
-  const missing = list.filter(x => x.video && !x.frames);
+  const missing = list.filter(x => x.video && (!x.frames || !x.secs));
   $('#allframes').hidden = !missing.length || adding;
-  $('#allframes').textContent = `Make moving previews for ${missing.length} older video${missing.length > 1 ? 's' : ''}`;
+  $('#allframes').textContent = `Make trailers for ${missing.length} older video${missing.length > 1 ? 's' : ''}`;
   $('#allframes').onclick = async () => {
     $('#allframes').disabled = true; let n = 0;
     for (const x of missing) {
-      sayPhoto(`Making moving preview ${++n} of ${missing.length}… keep this page open.`);
-      try { await api(`media/${x.id}/frames`, { method: 'PUT', body: await readFrames(`/video/${x.id}`) }); } catch {}
+      sayPhoto(`Making trailer ${++n} of ${missing.length}… keep this page open.`);
+      try { const f = await readFrames(`/video/${x.id}`); await api(`media/${x.id}/frames?s=${f.secs}`, { method: 'PUT', body: f }); } catch {}
     }
     $('#allframes').disabled = false;
-    try { const left = (await api('site')).media; drawMedia(left); const still = left.filter(x => x.video && !x.frames).length; sayPhoto(still ? `${still} couldn’t be read here. Try again on another phone or computer.` : 'All moving previews made.'); } catch (e) { sayPhoto(e.message); }
+    try { const left = (await api('site')).media; drawMedia(left); const still = left.filter(x => x.video && (!x.frames || !x.secs)).length; sayPhoto(still ? `${still} couldn’t be read here. Try again on another phone or computer.` : 'All trailers made.'); } catch (e) { sayPhoto(e.message); }
   };
 }
 // Drawing a picture again makes it smaller and drops hidden details such as where it was taken.
@@ -76,7 +80,7 @@ function readFrames(url, n = 6, w = 240, h = 300) {
       const k = Math.max(w / v.videoWidth, h / v.videoHeight), sw = w / k, sh = h / k; // fill each frame, cut to the tile's shape
       x.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, i * w, 0, w, h);
       if (++i < n) return next();
-      clearTimeout(timer); v.removeAttribute('src'); v.load(); c.toBlob(ok, 'image/jpeg', .78);
+      clearTimeout(timer); const secs = Math.round(v.duration); v.removeAttribute('src'); v.load(); c.toBlob(b => ok(Object.assign(b, { secs })), 'image/jpeg', .78);
     };
     v.onerror = () => { clearTimeout(timer); no(new Error('That video can’t be read here.')); };
     v.src = url;
@@ -132,7 +136,7 @@ const upload = (path, data, tell) => new Promise((ok, no) => {
   r.open('PUT', '/api/' + path); r.send(data);
 });
 async function add(file) {
-  const video = file.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(file.name), url = URL.createObjectURL(file), vip = $('[name=where]:checked').value === 'vip';
+  const video = file.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(file.name), url = URL.createObjectURL(file), vip = target;
   try {
     const send = async (path, { full, small }) => {
       const { id } = await api(path + (vip ? (path.includes('?') ? '&vip' : '?vip') : ''), { method: 'PUT', body: full });
@@ -144,26 +148,26 @@ async function add(file) {
     const ready = await dropDetails(file), id = await send('media?video', await readStill(file, url));
     try { await upload(`media/${id}/video`, ready, p => sayPhoto(`Sending “${file.name}”: ${p}%. Keep this page open.`)); }
     catch (e) { api('media/' + id, { method: 'DELETE' }).catch(() => {}); throw e; }
-    sayPhoto(`Making the moving preview for “${file.name}”…`);
-    try { await api(`media/${id}/frames`, { method: 'PUT', body: await readFrames(url) }); } catch {} // the video is in either way
+    sayPhoto(`Making the trailer for “${file.name}”…`);
+    try { const f = await readFrames(url); await api(`media/${id}/frames?s=${f.secs}`, { method: 'PUT', body: f }); } catch {} // the video is in either way
     return id;
   } finally { URL.revokeObjectURL(url); }
 }
-let adding = false;
+let adding = false, target = false; // target: true when she tapped the VIP plus
 $('#files').onchange = async e => {
   const files = [...e.target.files];
   e.target.value = '';
   if (!files.length) return;
-  adding = true; $('#plus').disabled = true;
+  adding = true; document.querySelectorAll('.plus').forEach(b => { b.disabled = true; });
   let first, n = 0; const wrong = [];
   for (const f of files) {
     sayPhoto(`Adding ${++n} of ${files.length}… Videos can take a few minutes, so keep this page open.`);
     try { const id = await add(f); first ??= id; } catch (x) { wrong.push(x.message); }
   }
-  adding = false; $('#plus').disabled = false;
+  adding = false; document.querySelectorAll('.plus').forEach(b => { b.disabled = false; });
   try { drawMedia((await api('site')).media, first); } catch {}
   const good = files.length - wrong.length;
-  sayPhoto([good && `${good} added${$('[name=where]:checked').value === 'vip' ? ' to VIP' : ''}. Now write a description.`, ...new Set(wrong)].filter(Boolean).join(' '));
+  sayPhoto([good && `${good} added${target ? ' to VIP' : ' to Free'}. Now write a description.`, ...new Set(wrong)].filter(Boolean).join(' '));
 };
 /* ---------- VIP people ---------- */
 const vipSay = t => { $('#vsay').textContent = t; };
