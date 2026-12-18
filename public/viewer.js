@@ -8,6 +8,8 @@ function draw() {
   else x.alt = b.getAttribute('aria-label');
   x.src = b.dataset.src;
   show.replaceChildren(x);
+  // Start it straight away. The click counts as permission for sound; if a browser still says no, it plays muted.
+  if (video) x.play().catch(() => { x.muted = true; x.play().catch(() => {}); });
   $('#bigcap').textContent = b.parentNode.querySelector('figcaption')?.textContent || '';
   $('#place').textContent = list.length > 1 ? `${at + 1} of ${list.length}` : '';
   $('#prev').hidden = $('#next').hidden = list.length < 2;
@@ -33,7 +35,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-src]');
   if (!b) return;
   list = [...b.closest('.tiles').querySelectorAll('figure:not([hidden]) [data-src]')]; at = list.indexOf(b);
-  draw(); big.showModal();
+  big.showModal(); draw(); // open first, so the video starts on screen
 });
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);

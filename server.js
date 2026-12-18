@@ -46,6 +46,9 @@ const TEXTS = {
     freeZone: ['Time zone note', 'Times are {zone} time.'],
     chatHere: ['Chat button', 'Chat with me here'],
     galleryTitle: ['Gallery preview heading', 'My gallery'],
+    moreTeaser: ['Line under your buttons, leading to the gallery', '{count} waiting for you'],
+    seeAll: ['“See everything” links', 'See everything'],
+    scrollMore: ['Small arrow at the bottom of the first screen', 'There’s more'],
     pricesTitle: ['Prices heading', 'Prices'],
     stepsTitle: ['Steps heading', 'How a call works'],
     step1: ['Step 1', 'Say hi'], step1Text: ['Step 1 text', 'Message me on Telegram or add me on Discord.'],
@@ -154,7 +157,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const VIEWS = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'views')).map(f => [f.slice(0, -5), fs.readFileSync(path.join(ROOT, 'views', f), 'utf8')])); // restart after changing a page
 const read = name => VIEWS[name];
 // With s (the site settings), every {{t_...}} in the page becomes her words.
-const view = (name, words = {}, s) => { if (s) words = { ...allWords(s), ...words }; return read(name).replace('{{head}}', () => read('head')).replace('{{viewer}}', () => read('viewer')).replace(/\{\{(\w+)\}\}/g, (_, k) => words[k] ?? ''); };
+// The theme file's address carries a short tag of its colours, so a new look is never hidden behind an old saved copy.
+const themeHead = s => { const l = lookOf(s); return { themeColor: (THEMES[l.theme] || THEMES.plum)[1].night, themeTag: '?v=' + crypto.createHash('sha256').update(themeCss(s)).digest('hex').slice(0, 10) }; };
+const view = (name, words = {}, s) => { words = { themeColor: THEMES.plum[1].night, ...(s && { ...allWords(s), ...themeHead(s) }), ...words }; return read(name).replace('{{head}}', () => read('head')).replace('{{viewer}}', () => read('viewer')).replace(/\{\{(\w+)\}\}/g, (_, k) => words[k] ?? ''); };
 const html = (res, status, text, prev) => (text = prev ? previewHtml(text) : text, res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...(res.gzip && { 'Content-Encoding': 'gzip' }) }).end(res.gzip ? zlib.gzipSync(text) : text));
 const json = (res, data) => res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
 const go = (res, to, cookie) => res.writeHead(303, { Location: to, 'Cache-Control': 'no-store', ...(cookie && { 'Set-Cookie': cookie }) }).end();
@@ -316,6 +321,14 @@ const topBar = (s, all, here) => `<header class="strip">${here === 'home' ? '' :
   <nav class="tabs" aria-label="Pages">${[['home', '/', w(s, 'tabHome')], ['gallery', '/gallery', w(s, 'tabGallery')], (here === 'vip' || vipOnly(all).length) && ['vip', '/vip', w(s, 'tabVip')], s.chat && ['chat', '/chat', w(s, 'tabChat')]]
     .filter(Boolean).map(([k, href, text]) => `<a href="${href}"${k === here ? ' aria-current="page"' : ''}>${text}</a>`).join('')}</nav>
   ${here === 'home' ? '' : `<a class="btn" href="/go/telegram" target="_blank" rel="noopener">${PLANE}<span>${w(s, 'messageMe')}</span></a>`}</header>`;
+// The first screen and the gallery preview both lead on to the rest: what's inside, and a tile for "+12 more".
+const PEEK = 9, GO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const teaser = (s, all, member) => {
+  const pics = [...free(all), ...(member ? vipOnly(all) : [])].slice(0, 3), v = vipOnly(all).length;
+  return `<a class="more" href="/gallery"><span class="stack" aria-hidden="true">${pics.map(x => `<img src="/photo/${x.id}?small" alt="">`).join('')}</span>
+    <span class="moretext"><b>${w(s, 'moreTeaser', { count: vipWord(all) })}</b><span>${w(s, 'seeAll')}${v ? ` · ${v} VIP` : ''}${GO}</span></span></a>`;
+};
+const moreTile = (s, x, n) => `<figure class="moretile"><a href="/gallery"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async"><span><b>+${n}</b>${w(s, 'seeAll')}${GO}</span></a></figure>`;
 async function home(req, res, owner, prev) {
   const [s0, all] = await Promise.all([settings(), mediaList()]), s = prev ? withDraft(s0) : s0, name = esc(s.name), list = free(all);
   if (!s.published && !owner) return html(res, 200, view('soon', {}, s));
@@ -333,8 +346,9 @@ async function home(req, res, owner, prev) {
     mainCaption: main?.caption ? `<p class="cap">${esc(main.caption)}</p>` : '',
     price: s.price && shows(s, 'price') ? `<section class="price"><h2>${w(s, 'pricesTitle')}</h2><p>${esc(s.price)}</p></section>` : '',
     stepsOff: shows(s, 'steps') ? '' : 'hidden', rulesOff: shows(s, 'rules') && s.rules.trim() ? '' : 'hidden',
-    peek: peek.length ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2>${chips(peek)}</div><div class="tiles${peek.length >= 5 ? ' lead1' : ''}">${peek.map(x => x.vip && !member ? locked(x) : tile(x, name)).join('')}</div>${hasVip && !member ? `<div class="ways">${askVip(s)}<a class="btn quiet" href="/vip">${w(s, 'vipHave')}</a></div>` : ''}</section>` : '',
+    peek: peek.length ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2>${peek.length > PEEK ? `<a class="seeall" href="/gallery">${w(s, 'seeAll')} <span>${all.length}</span>${GO}</a>` : chips(peek)}</div><div class="tiles${peek.length >= 5 ? ' lead1' : ''}">${peek.slice(0, peek.length > PEEK ? PEEK - 1 : PEEK).map(x => x.vip && !member ? locked(x) : tile(x, name)).join('')}${peek.length > PEEK ? moreTile(s, peek[PEEK - 1], all.length - (PEEK - 1)) : ''}</div>${hasVip && !member ? `<div class="ways">${askVip(s)}<a class="btn quiet" href="/vip">${w(s, 'vipHave')}</a></div>` : ''}</section>` : '',
     free: shows(s, 'free') ? await freeTimes(s) : '',
+    more: all.length ? teaser(s, all, member) : '', scrollMore: w(s, 'scrollMore'),
     vip: '', top: topBar(s, all, 'home'),
     rules: s.rules.split('\n').filter(x => x.trim()).map(x => `<li>${esc(x.trim())}</li>`).join(''),
   }, s), prev);
@@ -467,7 +481,7 @@ const withDraft = s => draft && draft.until > Date.now() ? { ...s, ...draft.set 
 // A page opened inside the studio's preview frame, by her. Browsers mark pages opened in a frame.
 const previewing = (req, owner) => owner && req.headers['sec-fetch-dest'] === 'iframe';
 // In a preview the page uses the preview colours too.
-const previewHtml = page => page.replace('href="/theme.css"', `href="/theme.css?preview=${Date.now()}"`);
+const previewHtml = page => page.replace(/href="\/theme\.css[^"]*"/, `href="/theme.css?preview=${Date.now()}"`);
 const small = new Map(); // the little pictures visitors see most, kept ready
 // Every photo arrives here. A video sends its still picture first, and stays hidden until the video itself is in.
 async function addMedia(req, res, video, vip) {

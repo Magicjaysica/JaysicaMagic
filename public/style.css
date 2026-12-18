@@ -27,16 +27,16 @@ body:has(.hero){background:radial-gradient(900px 700px at 12% 260px,var(--glow1)
 .phone::before,.phone::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:46px;border:2px solid var(--fire);opacity:0;animation:ring 3.6s ease-out infinite}
 .phone::after{animation-delay:1.2s}
 @keyframes ring{0%{opacity:.8;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.13,1.1)}}
-.call{position:relative;aspect-ratio:4/5;border:7px solid var(--deep);border-radius:46px;overflow:hidden;background:radial-gradient(circle at 70% 18%,#ff9a5c,#f0476a 45%,#6d1a52);box-shadow:0 40px 80px -30px #000}
+.call{position:relative;aspect-ratio:4/5;border:7px solid var(--deep);border-radius:46px;overflow:hidden;background:radial-gradient(circle at 70% 18%,var(--gold),var(--fire) 45%,var(--glow2));box-shadow:0 40px 80px -30px #000}
 .call img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s}
 .call .on{opacity:1}
 .call::after{content:"";position:absolute;inset:50% 0 0;background:linear-gradient(transparent,var(--glass))}
 #pause{position:absolute;z-index:1;top:14px;right:14px;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:var(--glass)}
 #pause i{width:12px;height:14px;border:solid var(--cream);border-width:0 4px}#pause.stopped i{width:0;height:0;margin-left:3px;border:8px solid #0000;border-left:13px solid var(--cream);border-right:0}
 .you{position:absolute;z-index:1;right:16px;bottom:18px;width:25%;aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:var(--gold);box-shadow:0 10px 24px #0008;animation:join .6s .7s cubic-bezier(.2,.9,.3,1.3) backwards}
-.you svg{position:absolute;inset:auto 0 0;width:100%;fill:#b5462f}.you span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:14px;font-weight:600;color:#fff}
+.you svg{position:absolute;inset:auto 0 0;width:100%;fill:color-mix(in srgb,var(--fire),#000 30%)}.you span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:14px;font-weight:600;color:#fff}
 @keyframes join{from{opacity:0;transform:translateY(40px) scale(.6)}}
-.initial{position:absolute;inset:0;display:grid;place-items:center;font:var(--display-weight) clamp(150px,24vw,300px)/1 var(--display);color:#fff0e2d9}
+.initial{position:absolute;inset:0;display:grid;place-items:center;font:var(--display-weight) clamp(150px,24vw,300px)/1 var(--display);color:color-mix(in srgb,var(--cream) 85%,transparent)}
 .status{position:absolute;z-index:1;top:18px;left:18px;display:flex;align-items:center;gap:9px;padding:7px 15px;border-radius:20px;background:var(--glass);font-size:15px;font-weight:500}
 .status::before{content:"";width:10px;height:10px;border-radius:50%;background:#b99aa8}
 .available::before{background:#5fe08f;animation:live 2s infinite}@keyframes live{50%{box-shadow:0 0 0 5px #5fe08f44}}.busy::before{background:var(--fire)}
@@ -103,8 +103,8 @@ footer{padding:34px var(--gut) 110px;background:var(--deep);color:var(--soft);te
 .bar{position:fixed;z-index:5;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 12px 30px #000a;visibility:hidden;opacity:0;transition:opacity .2s,background .2s}
 .bar.on{visibility:visible;opacity:1}
 .draft{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;padding:8px var(--gut);background:var(--gold);color:var(--on-gold);font-weight:500}
-.draft span{margin-right:6px}.draft a{display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border-radius:18px;background:#2b0a2214;font-weight:600;text-decoration:none}.draft a:hover{background:#2b0a222e}
-#big{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:#16040f;color:var(--cream);overflow:hidden}
+.draft span{margin-right:6px}.draft a{display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border-radius:18px;background:color-mix(in srgb,var(--on-gold) 8%,transparent);font-weight:600;text-decoration:none}.draft a:hover{background:color-mix(in srgb,var(--on-gold) 18%,transparent)}
+#big{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:color-mix(in srgb,var(--deep),#000 45%);color:var(--cream);overflow:hidden}
 #big[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 #show{display:grid;place-items:center;min-height:0;padding:14px}#show>*{display:block;max-width:100%;max-height:calc(100dvh - 120px);border-radius:14px}#show video{width:auto;height:calc(100dvh - 120px)}
 .under{display:flex;gap:20px;justify-content:center;align-items:center;min-height:70px;padding:8px 20px 18px;text-align:center}#bigcap{max-width:60ch;max-height:80px;overflow-y:auto;white-space:pre-line}#place{flex:none;color:var(--soft)}
@@ -118,7 +118,7 @@ footer{padding:34px var(--gut) 110px;background:var(--deep);color:var(--soft);te
 .badge{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:5px;padding:4px 12px 4px 9px;border-radius:15px;background:var(--gold);color:var(--on-gold);font-size:14px;font-weight:700;letter-spacing:.03em;box-shadow:0 4px 12px #0006}
 .badge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round}
 #join{width:min(440px,calc(100vw - 32px));padding:34px 26px 26px;border:0;border-radius:28px;background:var(--deep);color:var(--cream);text-align:center;box-shadow:0 30px 80px #000c}
-#join::backdrop{background:#0b020899}#join h2{font-size:30px;margin-bottom:10px}#join p{color:var(--soft)}#join .ways{flex-direction:column;margin-top:24px;gap:10px}#join .btn{width:100%}
+#join::backdrop{background:color-mix(in srgb,var(--deep) 65%,transparent)}#join h2{font-size:30px;margin-bottom:10px}#join p{color:var(--soft)}#join .ways{flex-direction:column;margin-top:24px;gap:10px}#join .btn{width:100%}
 #join form{text-align:left;margin-top:14px}#join label{display:block;font-weight:600;margin-bottom:8px}#join input{width:100%;font-size:20px;letter-spacing:.06em;text-align:center}#join .hint{font-size:14px;margin:8px 0 0;text-align:center}
 #join h3{font-size:20px;margin:14px 0 10px}.howvip{text-align:left;margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
 .howvip li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start;color:var(--cream)}.howvip li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold);color:var(--on-gold);font-weight:700}
@@ -327,3 +327,39 @@ textarea{resize:vertical}::placeholder{color:color-mix(in srgb,var(--soft) 70%,t
 #pframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:var(--night)}
 .studio nav .preview-open{background:var(--fire);color:var(--on-fire);box-shadow:none}
 @media(max-width:560px){.pgroup button{padding:8px 10px;font-size:.85rem}#preview{padding:8px}}
+
+/* ---------- the first screen pulls you in, and every part leads on to more ---------- */
+/* her headline glows in her colours, with light moving slowly through it */
+.say h1{background:linear-gradient(100deg,var(--cream) 20%,var(--gold) 40%,var(--fire) 55%,var(--cream) 75%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:up .8s cubic-bezier(.2,.7,.2,1) backwards,glide 9s 1s ease-in-out infinite alternate}
+@keyframes glide{to{background-position:100% 0}}
+/* her photos in the call drift slowly, like a live picture */
+.call img.on{animation:kb 9s ease-out both}
+@keyframes kb{from{transform:scale(1.12)}to{transform:scale(1)}}
+/* "12 photos and 5 videos waiting for you": a little stack of what's inside */
+.more{display:flex;align-items:center;gap:16px;width:fit-content;max-width:100%;margin-top:22px;padding:10px 22px 10px 10px;border-radius:24px;background:var(--glass);box-shadow:inset 0 0 0 1.5px var(--line);text-decoration:none;transition:transform .2s,box-shadow .3s}
+.more:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1.5px var(--fire),0 16px 34px -16px color-mix(in srgb,var(--fire) 70%,transparent)}
+.stack{display:flex;flex:none}.stack:empty{display:none}
+.stack img{width:52px;height:64px;object-fit:cover;border-radius:12px;margin-left:-22px;box-shadow:0 0 0 3px var(--night),0 8px 16px -6px #000;transition:transform .3s}
+.stack img:first-child{margin-left:0;transform:rotate(-7deg)}.stack img:nth-child(2){transform:translateY(-4px)}.stack img:nth-child(3){transform:rotate(7deg)}
+.more:hover .stack img:first-child{transform:rotate(-13deg) translateX(-6px)}.more:hover .stack img:nth-child(3){transform:rotate(13deg) translateX(6px)}
+.moretext{display:grid;gap:2px}.moretext b{font-size:17px}
+.moretext span{display:flex;align-items:center;gap:6px;color:var(--gold);font-weight:600;font-size:15px}
+.more svg,.seeall svg,.moretile svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.more:hover svg,.seeall:hover svg,.moretile a:hover svg{transform:translateX(4px)}
+/* "See everything" next to the gallery heading */
+.seeall{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:22px;background:var(--plum);font-weight:600;text-decoration:none;transition:background .2s}
+.seeall:hover{background:var(--plum-hi)}.seeall span{padding:0 8px;border-radius:10px;background:var(--fire);color:var(--on-fire);font-size:14px}
+/* the last tile: a blurred peek and "+12 See everything" */
+.moretile a{position:relative;display:grid;place-items:center;flex:1;min-height:100%;border-radius:20px;overflow:hidden;background:var(--plum);text-decoration:none;isolation:isolate}
+.moretile img{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;filter:blur(14px) brightness(.55);transform:scale(1.2);transition:transform .5s,filter .5s}
+.moretile a:hover img{transform:scale(1.3);filter:blur(10px) brightness(.65)}
+.moretile span{display:grid;justify-items:center;gap:2px;padding:12px;text-align:center;font-weight:600}
+.moretile b{font:var(--display-weight) clamp(40px,5vw,60px)/1 var(--display);color:var(--cream)}
+.moretile svg{width:26px;height:26px;margin-top:6px;padding:4px;border-radius:50%;background:var(--fire);color:var(--on-fire);box-sizing:content-box}
+.peek .tiles .moretile a{aspect-ratio:4/5}
+/* a soft arrow at the bottom of the first screen: there's more below */
+.scrollcue{position:absolute;left:50%;bottom:14px;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:0;color:var(--soft);font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;animation:fade 1s 1.6s backwards}
+.scrollcue svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+#next-up{display:block;scroll-margin-top:60px}
+@media(max-width:780px){.scrollcue{display:none}.more{width:100%}}
