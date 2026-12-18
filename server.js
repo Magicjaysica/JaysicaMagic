@@ -77,8 +77,16 @@ const TEXTS = {
     vipOver: ['When their days are over', 'Your VIP time is over. Message me to renew, and you can use the same password again.'],
     vipFull: ['When all phones are used', 'This password is already used on {phones} phones. Sign out on one of them, or message me.'],
     joinTitle: ['Box when tapping a VIP one: heading', 'This one is for VIP'],
-    joinText: ['Box: text', 'Join my VIP to see it, and everything else marked VIP. Message me, pay for 7 or 30 days, and I’ll send you your own password.'],
+    joinText: ['Box: text', 'Join my VIP to see this and everything else marked VIP. Do you have a password?'],
     joinYes: ['Box: join button', 'Join VIP'], joinNo: ['Box: close button', 'Not now'],
+    joinNeed: ['Box: button for people without a password', 'I don’t have a password yet'],
+    joinPassText: ['Box: above the password box', 'Type the password I sent you.'],
+    vipHint: ['Under the password box', 'Capitals, spaces and dashes don’t matter.'],
+    joinHowTitle: ['Box: heading of the steps', 'How to get VIP'],
+    joinStep1: ['Box: step 1', 'Message me on Telegram and say you want VIP.'],
+    joinStep2: ['Box: step 2', 'Pay for 7 or 30 days.'],
+    joinStep3: ['Box: step 3', 'I send you a password. Come back, tap any VIP one and type it in.'],
+    joinBack: ['Box: back button', 'Back'],
   },
   'Chat': {
     chatTitle: ['Heading before the first message', 'Say hi'],
@@ -267,17 +275,14 @@ async function vipSignIn(req, res) {
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const extras = x => `${x.frames ? `<span class="frames" data-frames="/photo/${x.id}?frames"></span>` : ''}${x.video ? `<span class="play"></span><span class="len">${x.secs ? clock(x.secs) : ''}</span>` : ''}`;
 const videosFirst = list => [...list.filter(x => x.video), ...list.filter(x => !x.video)];
+// Free and VIP in one list: the first half of the free ones, then the VIP ones, then the rest of the free ones.
+const mixed = list => { const f = videosFirst(free(list)), half = Math.ceil(f.length / 2); return [...f.slice(0, half), ...videosFirst(vipOnly(list)), ...f.slice(half)]; };
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></svg>';
 const badge = `<span class="badge">${lock}VIP</span>`;
 // For people without VIP: the picture and description as usual, marked VIP. Tapping it asks them to join VIP.
 const locked = x => `<figure data-kind="${x.video ? 'video' : 'photo'}" data-vip><button type="button" data-join aria-label="VIP ${x.video ? 'video' : 'photo'}, join VIP to ${x.video ? 'watch' : 'see'} it${x.caption ? ': ' + esc(x.caption) : ''}"><img src="/photo/${x.id}?small" alt="" loading="lazy" decoding="async">${extras(x)}${badge}</button>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}</figure>`;
 const vipWord = list => { const v = list.filter(x => x.video).length, p = list.length - v; return [p && `${p} photo${p > 1 ? 's' : ''}`, v && `${v} video${v > 1 ? 's' : ''}`].filter(Boolean).join(' and '); };
 const askVip = (s, look = 'btn') => `<a class="${look}" href="/go/telegram" target="_blank" rel="noopener">${w(s, 'vipAsk')}</a>`;
-// On the main page: real pictures for VIP members, blurred ones for everyone else.
-const vipTeaser = (s, list, member) => list.length ? `<section class="vipzone"><div class="row"><h2>${w(s, 'vipTitle')}</h2></div>
-  <p class="lead">${w(s, member ? 'vipTeaserIn' : 'vipTeaser', { count: vipWord(list) })}</p>
-  <div class="tiles">${list.map(x => member ? tile(x, esc(s.name)) : locked(x)).join('')}</div>
-  ${member ? '' : `<div class="ways">${askVip(s)}<a class="btn quiet" href="/vip">${w(s, 'vipHave')}</a></div>`}</section>` : '';
 const daysLeft = v => { const n = Math.ceil(left(v) / DAY); return n > 1 ? `${n} more days` : 'less than a day more'; };
 async function vipPage(req, res, owner, error = '', prev = false) {
   const [s0, list] = await Promise.all([settings(), mediaList()]), s = prev ? withDraft(s0) : s0, name = esc(s.name), only = vipOnly(list);
@@ -317,7 +322,9 @@ async function home(req, res, owner, prev) {
   if (cookieOf(req, 'adult') !== '1' && !owner) return html(res, 200, view('gate', { name }, s));
   if (prev) owner = false;
   if (!owner && !prev && cookieOf(req, 'seen') !== today()) { res.setHeader('Set-Cookie', cookie(req, 'seen', today(), 1)); count('visitors'); }
-  const shots = list.filter(x => !x.video).slice(0, 5), main = shots[0], peek = [...list.filter(x => x.video), ...list.filter(x => !x.video)];
+  const shots = list.filter(x => !x.video).slice(0, 5), main = shots[0];
+  // Free and VIP mixed together. VIP ones carry the VIP badge; people without VIP see them locked.
+  const member = owner || (!prev && await isVip(req)), peek = mixed(all.filter(x => shows(s, x.vip ? 'vip' : 'peek'))), hasVip = peek.some(x => x.vip);
   html(res, 200, view('home', {
     name, headline: esc(s.headline), about: esc(s.about), status: s.status, statusText: w(s, s.status), telegram: esc(s.telegram), note: owner ? ownerNote(s) : '',
     ways: view('ways', { telegram: esc(s.telegram), discord: esc(s.discord), off: s.discord ? '' : 'hidden', chatOff: s.chat ? '' : 'hidden' }, s),
@@ -326,9 +333,9 @@ async function home(req, res, owner, prev) {
     mainCaption: main?.caption ? `<p class="cap">${esc(main.caption)}</p>` : '',
     price: s.price && shows(s, 'price') ? `<section class="price"><h2>${w(s, 'pricesTitle')}</h2><p>${esc(s.price)}</p></section>` : '',
     stepsOff: shows(s, 'steps') ? '' : 'hidden', rulesOff: shows(s, 'rules') && s.rules.trim() ? '' : 'hidden',
-    peek: peek.length && shows(s, 'peek') ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2>${chips(peek)}</div><div class="tiles${peek.length >= 5 ? ' lead1' : ''}">${peek.map(x => tile(x, name)).join('')}</div></section>` : '',
+    peek: peek.length ? `<section class="peek"><div class="row"><h2>${w(s, 'galleryTitle')}</h2>${chips(peek)}</div><div class="tiles${peek.length >= 5 ? ' lead1' : ''}">${peek.map(x => x.vip && !member ? locked(x) : tile(x, name)).join('')}</div>${hasVip && !member ? `<div class="ways">${askVip(s)}<a class="btn quiet" href="/vip">${w(s, 'vipHave')}</a></div>` : ''}</section>` : '',
     free: shows(s, 'free') ? await freeTimes(s) : '',
-    vip: shows(s, 'vip') ? vipTeaser(s, vipOnly(all), owner || (!prev && await isVip(req))) : '', top: topBar(s, all, 'home'),
+    vip: '', top: topBar(s, all, 'home'),
     rules: s.rules.split('\n').filter(x => x.trim()).map(x => `<li>${esc(x.trim())}</li>`).join(''),
   }, s), prev);
 }
@@ -343,9 +350,9 @@ async function gallery(req, res, owner, prev) {
   if (!owner && (!s.published || cookieOf(req, 'adult') !== '1')) return go(res, '/');
   // The VIP part of the gallery: the real thing for people who paid, blurred pictures with their descriptions for everyone else.
   if (prev) owner = false;
-  const only = vipOnly(all), member = owner || (!prev && await isVip(req));
+  const member = owner || (!prev && await isVip(req));
   html(res, 200, view('gallery', {
-    name, note: owner ? ownerNote(s) : '', tiles: videosFirst(all).map(x => x.vip && !member ? locked(x) : tile(x, name)).join(''), lead: all.length >= 5 && all.some(x => x.video) ? ' lead1' : '', top: topBar(s, all, 'gallery'),
+    name, note: owner ? ownerNote(s) : '', tiles: mixed(all).map(x => x.vip && !member ? locked(x) : tile(x, name)).join(''), lead: all.length >= 5 && all.some(x => x.video) ? ' lead1' : '', top: topBar(s, all, 'gallery'),
     add: owner ? '<a class="add" href="/studio#photos"><span>+</span>Add photos or videos</a>' : '',
     filters: chips(all),
     empty: all.length || owner ? '' : `<p class="none">${w(s, 'galleryEmpty')}</p>`,
@@ -552,6 +559,7 @@ async function* pieces(f, from, to) {
 /* ---------- chat ---------- */
 // Each visitor gets a long random key in a cookie. Only a fingerprint of it is stored, so nobody can open a chat from the database alone.
 const QUIET = 30; // days without a message before a chat is deleted
+const WAIT_LIMIT = 5; // messages a visitor can send before she has to reply
 const chatId = req => { const k = cookieOf(req, 'chat'); return /^[\w-]{43}$/.test(k) ? crypto.createHash('sha256').update(k).digest('hex').slice(0, 32) : ''; };
 const since = async (chat, after) => (await messages.find({ chat, ...(/^[0-9a-f]{24}$/.test(after) && { _id: { $gt: new ObjectId(after) } }) }).sort({ _id: -1 }).limit(300).toArray())
   .reverse().map(m => ({ id: String(m._id), her: m.her, text: m.text, at: m.at }));
@@ -576,7 +584,7 @@ async function visitorChat(req, res, after) {
   if (req.method === 'GET') return json(res, { known: !!c, closed: !!c?.blocked, messages: c ? await since(id, after) : [] });
   if (req.method !== 'POST') throw new Oops(405, 'Not allowed');
   if (c?.blocked) throw new Oops(403, 'This chat is closed.');
-  if (c?.waiting >= 20) throw new Oops(429, `Please wait for ${s.name} to reply.`);
+  if (c?.waiting >= WAIT_LIMIT) throw new Oops(429, `You’ve sent ${WAIT_LIMIT} messages. Please wait for ${s.name} to reply.`);
   const { text, name } = await words(req);
   if (!c) {
     if (!name) throw new Oops(400, 'Please add a name or nickname.');
@@ -589,7 +597,7 @@ async function visitorChat(req, res, after) {
     res.setHeader('Set-Cookie', cookie(req, 'chat', key, 180));
   }
   await write(id, false, text, { $inc: { unread: 1, waiting: 1 } });
-  if (!c?.waiting) alertOwner(c?.name || name); // once, until she replies
+  alertOwner(c?.name || name, text); // every message goes to her bot
   json(res, {});
 }
 async function inbox(req, res, id, part, after) {
@@ -624,12 +632,17 @@ async function bot(token, what, data = {}) {
   return r.result;
 }
 const alertSetup = () => site.findOne({ _id: 'alerts' });
-async function alertOwner(name) {
-  try {
-    const a = await alertSetup();
-    // The visitor chose this name, so anything that could turn into a link is taken out.
-    if (a?.to) await bot(a.token, 'sendMessage', { chat_id: a.to, text: `💬 ${name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Someone'} is waiting for you in your chat.\n${a.site}/inbox`, link_preview_options: { is_disabled: true } });
-  } catch (e) { console.error('Alert not sent:', e.message); }
+// Alerts are sent one after another, so they arrive on her phone in the order visitors wrote them.
+let alertLine = Promise.resolve();
+function alertOwner(name, text) {
+  alertLine = alertLine.then(async () => {
+    try {
+      const a = await alertSetup();
+      // The visitor chose this name, so anything that could turn into a link is taken out.
+      const who = name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Someone';
+      if (a?.to) await bot(a.token, 'sendMessage', { chat_id: a.to, text: `💬 ${who}:\n${text}\n\nReply: ${a.site}/inbox`, link_preview_options: { is_disabled: true } });
+    } catch (e) { console.error('Alert not sent:', e.message); }
+  });
 }
 async function alerts(req, res, part) {
   const a = await alertSetup(), at = req.method + part, state = x => json(res, { state: x?.to ? 'on' : x ? 'waiting' : 'off', bot: x?.bot, link: x && !x.to ? `https://t.me/${x.bot}?start=${x.code}` : undefined });

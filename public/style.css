@@ -114,11 +114,14 @@ footer{padding:34px var(--gut) 110px;background:var(--deep);color:var(--soft);te
 
 /* VIP */
 .lead{max-width:60ch;margin-bottom:24px;font-size:19px;color:var(--soft)}.lead a{color:var(--cream)}
-.vipzone .ways{margin-top:24px}.wall .vipzone{max-width:none;margin-top:56px;padding:40px 0 0;border-top:1px solid var(--line)}.wall .vipzone .ways{margin:0 0 26px}.vipzone h2 svg{width:.8em;height:.8em;fill:none;stroke:currentColor;stroke-width:2}#vip{scroll-margin-top:80px}.vippage .ways{margin-bottom:30px}.vippage .tiny{margin:-18px 0 30px}
+.vipzone .ways,.peek .ways{margin-top:24px}.wall .vipzone{max-width:none;margin-top:56px;padding:40px 0 0;border-top:1px solid var(--line)}.wall .vipzone .ways{margin:0 0 26px}.vipzone h2 svg{width:.8em;height:.8em;fill:none;stroke:currentColor;stroke-width:2}#vip{scroll-margin-top:80px}.vippage .ways{margin-bottom:30px}.vippage .tiny{margin:-18px 0 30px}
 .badge{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:5px;padding:4px 12px 4px 9px;border-radius:15px;background:var(--gold);color:var(--on-gold);font-size:14px;font-weight:700;letter-spacing:.03em;box-shadow:0 4px 12px #0006}
 .badge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round}
 #join{width:min(440px,calc(100vw - 32px));padding:34px 26px 26px;border:0;border-radius:28px;background:var(--deep);color:var(--cream);text-align:center;box-shadow:0 30px 80px #000c}
 #join::backdrop{background:#0b020899}#join h2{font-size:30px;margin-bottom:10px}#join p{color:var(--soft)}#join .ways{flex-direction:column;margin-top:24px;gap:10px}#join .btn{width:100%}
+#join form{text-align:left;margin-top:14px}#join label{display:block;font-weight:600;margin-bottom:8px}#join input{width:100%;font-size:20px;letter-spacing:.06em;text-align:center}#join .hint{font-size:14px;margin:8px 0 0;text-align:center}
+#join h3{font-size:20px;margin:14px 0 10px}.howvip{text-align:left;margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
+.howvip li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start;color:var(--cream)}.howvip li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold);color:var(--on-gold);font-weight:700}
 .lockbig{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 16px!important;border-radius:50%;background:var(--gold);color:var(--on-gold)}.lockbig svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .row .btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .row .btn{min-height:44px;padding:0 18px}
@@ -182,7 +185,9 @@ textarea{resize:vertical}::placeholder{color:color-mix(in srgb,var(--soft) 70%,t
 .original{margin-top:4px;padding:6px 0;border:0;background:none;color:var(--soft);font-size:14px;text-decoration:underline}
 #vip label{display:block;margin:16px 0 6px;font-weight:600}.vipnew .btn{margin-top:16px}#vsay{min-height:27px;margin:12px 0;font-weight:600}
 #members{list-style:none;margin:0;padding:0;display:grid;gap:12px}#members li:not(.none){display:grid;gap:10px;padding:16px;border-radius:16px;background:var(--deep);border-left:5px solid #b99aa8}
-#members .on{border-color:#5fe08f!important}#members .ended{border-color:var(--fire)!important}#members .state{display:block;color:var(--soft)}#members .code b{font-size:20px;letter-spacing:.05em}#members .btn{min-height:44px;padding:0 18px}
+#members .on{border-color:#5fe08f!important}#members .pill{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:12px;font-size:13px;font-weight:700;background:#b99aa8;color:#1a0a12}#members .on .pill{background:#5fe08f}#members .ended .pill{background:var(--fire);color:#fff}
+#members details summary{cursor:pointer;color:var(--soft);font-weight:600;padding:6px 0}#members details .ways{margin-top:8px}
+.howto{margin:14px 0 6px;padding-left:22px;display:grid;gap:6px}.howto b{color:var(--gold)}#members .ended{border-color:var(--fire)!important}#members .state{display:block;color:var(--soft)}#members .code b{font-size:20px;letter-spacing:.05em}#members .btn{min-height:44px;padding:0 18px}
 .vipin{max-width:520px;margin-bottom:8px}.vipin label{display:block;margin-bottom:6px;font-weight:600}.vipin .write .btn{flex:none;min-height:50px}
 .media b,.media figure button{min-height:44px;display:grid;place-items:center;border:0;border-radius:22px;font-weight:500}.media figure button{background:var(--plum)}
 

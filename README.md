@@ -48,7 +48,7 @@ In the studio under **Look**: 6 colour themes (one light), her own button colour
 The themes, fonts and parts are in `THEMES`, `FONTS` and `SECTIONS` in `server.js`. The page reads them from `/theme.css`, which the server makes from her choice.
 
 ## Phone alerts
-In the studio, follow the steps under Phone alerts. The bot token is kept in your database. Alerts say who wrote, never what they wrote.
+In the studio, follow the steps under Phone alerts. The bot token is kept in your database. Every message a visitor sends comes to your bot with their name and what they wrote, plus a link to your inbox. You reply from the inbox on the site.
 
 ## Where things are
 | File | What it does |

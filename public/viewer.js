@@ -16,12 +16,18 @@ function draw() {
 const step = d => { if (list.length > 1) { at = (at + d + list.length) % list.length; draw(); } };
 // A VIP one, for someone without VIP: ask them to join. On the VIP page the password box is right there.
 const join = $('#join');
+// The box has three steps: choose, type a password, or see how to get one.
+const step2 = name => {
+  join.querySelectorAll('[data-step]').forEach(x => { x.hidden = x.dataset.step !== name; });
+  if (name === 'pass') $('#joinpw').focus();
+};
+join.querySelectorAll('[data-go]').forEach(b => b.onclick = () => step2(b.dataset.go));
 $('#joinno').onclick = () => join.close();
 join.onclick = e => { if (e.target === join) join.close(); };
 document.addEventListener('click', e => {
   if (e.target.closest('[data-join]')) {
     const pw = document.getElementById('password');
-    if (pw) { pw.scrollIntoView({ block: 'center', behavior: 'smooth' }); pw.focus({ preventScroll: true }); } else join.showModal();
+    if (pw) { pw.scrollIntoView({ block: 'center', behavior: 'smooth' }); pw.focus({ preventScroll: true }); } else { step2('pick'); join.showModal(); }
     return;
   }
   const b = e.target.closest('[data-src]');

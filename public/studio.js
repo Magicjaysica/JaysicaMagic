@@ -179,20 +179,23 @@ const vipApi = async (path, body, method = 'PUT', done = '') => {
 function drawMembers(list) {
   $('#members').replaceChildren(...list.map(m => {
     const left = Math.ceil((new Date(m.ends) - Date.now()) / 864e5);
+    const pill = { new: 'Not started', on: 'Active', ended: 'Ended' }[m.state];
     const state = m.state === 'new' ? `${m.days} days · not signed in yet, the days start when they do`
       : m.state === 'on' ? `${m.days} days · open until ${when(m.ends)} (${left > 1 ? left + ' days' : 'less than a day'} left)`
       : `${m.days} days · ended ${when(m.ends)}. Renew when they pay again.`;
-    const note = `Your VIP password is ${m.code}\nGo to ${location.origin}/vip and type it in. You get ${m.days} days, starting the first time you sign in, on up to ${m.most} phones.`;
+    const note = `Your VIP password is ${m.code}\nOpen ${location.origin}, tap any VIP photo or video, choose “I have a password” and type it in. (Or go straight to ${location.origin}/vip.)\nYou get ${m.days} days, starting the first time you sign in, on up to ${m.most} phones.`;
     const renew = n => el('button', { type: 'button', className: 'btn quiet', textContent: `Renew ${n} days`, onclick: () => confirm(`Give ${m.name} ${n} more days?`) && vipApi(`/${m.id}/renew`, { days: n }, 'PUT', m.state === 'on' ? `Added ${n} days for ${m.name}.` : `Renewed. ${m.name}’s ${n} days start when they sign in again with the same password.`) });
     return el('li', { className: m.state },
-      el('div', {}, el('b', { textContent: m.name }), el('span', { className: 'state', textContent: state })),
+      el('div', {}, el('b', { textContent: m.name }), el('span', { className: 'pill', textContent: pill }), el('span', { className: 'state', textContent: state })),
       el('p', { className: 'code' }, 'Password: ', el('b', { textContent: m.code }), el('span', { className: 'state', textContent: `Used on ${m.phones} of ${m.most} phones` })),
       el('div', { className: 'ways' },
-        el('button', { type: 'button', className: 'btn quiet', textContent: 'Copy message', onclick: () => navigator.clipboard.writeText(note).then(() => vipSay(`Copied. Paste it to ${m.name}.`), () => vipSay(note)) }),
-        renew(7), renew(30),
+        el('button', { type: 'button', className: 'btn', textContent: 'Copy message', onclick: () => navigator.clipboard.writeText(note).then(() => vipSay(`Copied. Paste it to ${m.name}.`), () => vipSay(note)) }),
+        renew(7), renew(30)),
+      // Things needed only now and then, folded away so the main buttons stay clear.
+      el('details', {}, el('summary', { textContent: 'More options' }), el('div', { className: 'ways' },
         m.phones ? el('button', { type: 'button', className: 'btn quiet', textContent: 'Reset phones', onclick: () => confirm(`Sign ${m.name} out on all ${m.phones} phones? They can then sign in again on up to ${m.most}.`) && vipApi(`/${m.id}/phones`, null, 'PUT', `${m.name} is signed out everywhere and can sign in on new phones.`) }) : '',
         el('button', { type: 'button', className: 'btn quiet', textContent: 'New password', onclick: () => { const c = prompt(`New password for ${m.name}. Leave empty and one is made for you. They will be signed out.`, ''); if (c !== null) vipApi(`/${m.id}/code`, { code: c }, 'PUT', `New password made for ${m.name}. Send it to them.`); } }),
-        el('button', { type: 'button', className: 'btn quiet', textContent: 'Remove', onclick: () => confirm(`Remove ${m.name}? Their password stops working at once.`) && vipApi('/' + m.id, null, 'DELETE', `${m.name} can’t open VIP anymore.`) })));
+        el('button', { type: 'button', className: 'btn quiet', textContent: 'Remove', onclick: () => confirm(`Remove ${m.name}? Their password stops working at once.`) && vipApi('/' + m.id, null, 'DELETE', `${m.name} can’t open VIP anymore.`) }))));
   }));
   if (!list.length) $('#members').append(el('li', { className: 'none', textContent: 'Nobody has VIP yet.' }));
 }

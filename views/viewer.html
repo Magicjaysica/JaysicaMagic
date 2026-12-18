@@ -8,6 +8,22 @@
 <dialog id="join" aria-labelledby="jointitle">
   <p class="lockbig"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></p>
   <h2 id="jointitle">{{t_joinTitle}}</h2>
-  <p>{{t_joinText}}</p>
-  <div class="ways"><a class="btn" href="/go/telegram" target="_blank" rel="noopener">{{t_joinYes}}</a><a class="btn quiet" href="/vip">{{t_vipHave}}</a><button type="button" class="btn quiet" id="joinno">{{t_joinNo}}</button></div>
+  <!-- Step 1: two clear choices -->
+  <div data-step="pick">
+    <p>{{t_joinText}}</p>
+    <div class="ways"><button type="button" class="btn" data-go="pass">{{t_vipHave}}</button><button type="button" class="btn quiet" data-go="how">{{t_joinNeed}}</button><button type="button" class="btn quiet" id="joinno">{{t_joinNo}}</button></div>
+  </div>
+  <!-- Has a password: type it right here -->
+  <form data-step="pass" method="post" action="/vip" hidden>
+    <label for="joinpw">{{t_joinPassText}}</label>
+    <input id="joinpw" name="password" autocomplete="current-password" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" required>
+    <p class="hint">{{t_vipHint}}</p>
+    <div class="ways"><button class="btn" type="submit">{{t_vipOpen}}</button><button type="button" class="btn quiet" data-go="pick">{{t_joinBack}}</button></div>
+  </form>
+  <!-- No password yet: how to get one -->
+  <div data-step="how" hidden>
+    <h3>{{t_joinHowTitle}}</h3>
+    <ol class="howvip"><li>{{t_joinStep1}}</li><li>{{t_joinStep2}}</li><li>{{t_joinStep3}}</li></ol>
+    <div class="ways"><a class="btn" href="/go/telegram" target="_blank" rel="noopener">{{t_joinYes}}</a><button type="button" class="btn quiet" data-go="pick">{{t_joinBack}}</button></div>
+  </div>
 </dialog>

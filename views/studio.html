@@ -29,19 +29,26 @@
     </div>
     <div class="part vip">
       <h3>VIP <span id="nvip"></span></h3>
-      <p>Only for people with a VIP password. Others see a small blurred preview.</p>
+      <p>Mixed in with your free ones on your page, with a gold VIP badge. People without a password see them blurred, and when they tap one they’re asked for a password or shown how to get VIP.</p>
       <div class="media" id="media-vip"></div>
     </div>
     <input type="file" id="files" accept="image/*,video/mp4,video/quicktime" multiple hidden>
   </section>
   <section id="vip">
     <h2>VIP people</h2>
-    <p>When someone pays, add them here and send them their password. They type it at <b>/vip</b>. Their days start the first time they sign in, and when the days are over VIP closes until you renew it.</p>
+    <p>How it works:</p>
+    <ol class="howto">
+      <li>Someone messages you and pays for <b>7</b> or <b>30 days</b>.</li>
+      <li>Below, write their name, choose the days and tap <b>Add VIP person</b>.</li>
+      <li>Tap <b>Copy message</b> under their name and paste it to them on Telegram.</li>
+      <li>They tap any VIP photo or video on your page and type the password. Their days start then.</li>
+      <li>When their days are over, VIP closes. If they pay again, tap <b>Renew</b>. They keep the same password.</li>
+    </ol>
     <div class="vipnew">
       <label for="vname">Who is it for? <small>(only you see this)</small></label><input id="vname" maxlength="60" placeholder="e.g. Sam on Telegram" autocomplete="off">
       <label for="vdays">What they paid for</label><select id="vdays"><option value="7">7 days</option><option value="30">30 days</option></select>
       <label for="vcode">Password <small>(leave empty and one is made for you)</small></label><input id="vcode" maxlength="40" autocomplete="off" autocapitalize="characters">
-      <button type="button" class="btn" id="vmake">Add VIP</button>
+      <button type="button" class="btn" id="vmake">Add VIP person</button>
     </div>
     <p id="vsay" role="status"></p>
     <ul id="members"></ul>
